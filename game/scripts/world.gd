@@ -9,7 +9,7 @@ signal trail_progress(frac: float)
 
 const TW := 112.0
 const TH := 56.0
-const SPEED := 4.2   # cells per second
+const SPEED := 5.35   # cells per second
 
 enum T { GRASS, PATH, WATER, STONE, ROCK, FLOOR, WALL, SNOW, SAND, BRIDGE }
 
@@ -33,16 +33,35 @@ var prints: Array = []           # [pos, angle, life]
 var t = 0.0
 var near_obj = null
 var cam: Camera2D
-var tiles_node: Node2D
+var tiles_node
+var glow=UI.glow_tex()
+var focus={}
+var guiding=false
+var free_camera=Vector2.ZERO
+var drag_start=null
+var moved=false
+var _station=-1
+var _day=-1
+var zoom=1.04
+var season=""
+const ThreadPath=preload("res://scripts/thread.gd")
+const ROOM={
+"bed":Vector2(70,600),"chest":Vector2(190,465),"window":Vector2(155,307),"mirror":Vector2(312,267),
+"kitchen":Vector2(472,350),"granny":Vector2(480,500),"kilim":Vector2(370,718),"hook":Vector2(596,337),"leave":Vector2(662,425)}
+const INN={"satchel":Vector2(604,565),"bed":Vector2(110,546),"hearth":Vector2(395,480),"table":Vector2(414,609),"leave":Vector2(255,364)}
+var sorted_objs=[]
+var last_goal=""
+var _goal_cd=0.0
 var input_enabled = true
 var trail_len = 1
 var trail_cells: Array = []
 
 func _ready() -> void:
 	add_to_group("world")
-	tiles_node = Node2D.new()
+	tiles_node=preload("res://scripts/terrain.gd").new()
+	tiles_node.w=self
 	tiles_node.z_index = -10
-	tiles_node.draw.connect(_draw_tiles)
+	
 	add_child(tiles_node)
 	cam = Camera2D.new()
 	cam.position_smoothing_enabled = true
@@ -60,6 +79,15 @@ func uniso(p: Vector2) -> Vector2:
 	return Vector2((a + b) * 0.5, (b - a) * 0.5)
 
 func cell_center(c: Vector2i) -> Vector2:
+	if zone.get("kind","")=="interior":
+		var ax=float(c.x-1)/float(W-2)
+		var ay=float(c.y-1)/float(H-2)
+		var a=Vector2(288,529).lerp(Vector2(602,601),ax)
+		var b=Vector2(66,756).lerp(Vector2(505,947),ax)
+		if zone.sub!="home":
+			a=Vector2(207,599).lerp(Vector2(532,625),ax)
+			b=Vector2(133,861).lerp(Vector2(575,943),ax)
+		return a.lerp(b,ay)
 	return iso(Vector2(c.x + 0.5, c.y + 0.5))
 
 func inb(c: Vector2i) -> bool:
@@ -96,6 +124,14 @@ func reload_zone() -> void:
 
 func load_zone(z: Dictionary, at := Vector2i(-1, -1), arrive_from := "") -> void:
 	zone = z.duplicate()
+	free_camera=Vector2.ZERO
+	guiding=false
+	drag_start=null
+	moved=false
+	season=G.season()
+	_day=G.day()
+	_station=_time_band()
+	if z.kind=="village" and G.s.tracking==z.id:G.s.tracking=""
 	path = []
 	target_obj = null
 	prints = []
@@ -117,12 +153,19 @@ func load_zone(z: Dictionary, at := Vector2i(-1, -1), arrive_from := "") -> void
 		at = _default_spawn()
 	player_cell = at
 	player_pos = cell_center(at)
-	cam.position = player_pos
+	cam.position = Vector2(360,640) if z.kind=="interior" else player_pos
+	cam.zoom=Vector2.ONE if z.kind=="interior" else Vector2.ONE*zoom
+	cam.position_smoothing_enabled=not G.settings.reduced_motion and z.kind!="interior"
 	cam.reset_smoothing()
+	cam.force_update_scroll()
 	_setup_astar()
 	G.s.zone = zone
 	G.s.pos = [at.x, at.y]
-	tiles_node.queue_redraw()
+	tiles_node.layout()
+	_sorted()
+	refresh_goal()
+	near_obj=null
+	near_changed.emit(null)
 	_update_near()
 
 func _default_spawn() -> Vector2i:
@@ -259,6 +302,17 @@ func _build_village(vid: String) -> void:
 			e = nxt
 			steps += 1
 		var ec = Vector2i(clampi(int(e.x), 1, W - 2), clampi(int(e.y), 1, H - 2))
+		if used.has(ec):
+			var first=ec
+			var closest=100000
+			for xx in range(1,W-1):
+				for yy in range(1,H-1):
+					if not (xx==1 or yy==1 or xx==W-2 or yy==H-2):continue
+					var cand=Vector2i(xx,yy)
+					var dist=(cand-first).length_squared()
+					if dist<closest and not used.has(cand):
+						ec=cand
+						closest=dist
 		var guard = 0
 		while used.has(ec) and guard < 20:
 			guard += 1
@@ -311,7 +365,8 @@ func _build_village(vid: String) -> void:
 	# decor: trees and rocks
 	for _i in (26 if core else 16):
 		var c = Vector2i(rng.randi_range(0, W - 1), rng.randi_range(0, H - 1))
-		if tile(c) in [T.GRASS, T.SNOW] and not is_solid(c) and not _is_icell(c):
+		if c==Vector2i(W/2+1,H/2+1): continue
+		if tile(c) in [T.GRASS,T.SNOW] and not is_solid(c) and not _is_icell(c):
 			set_solid(c)
 			_add({"type": "decor", "cell": c, "draw": "tree" if rng.randf() < 0.7 else "rock", "v": rng.randf()})
 	# border hills
@@ -402,7 +457,8 @@ func _place_case_and_story_objects(vid: String) -> void:
 		var base: Vector2i = m0.get("icell", Vector2i(W / 2, H / 2))
 		var base2: Vector2i = m1.get("icell", base)
 		# key object
-		if not G.s.picked.has("key_" + c.id) and not G.has(c.key):
+		if G.case_state(c.id)!="solved" and not G.has(c.key):
+			G.s.picked.erase("key_"+c.id)
 			var kc = _free_near(base + Vector2i(2, 1), 4)
 			set_solid(kc)
 			_add({"type": "pick", "cell": kc, "icell": _free_near(kc + Vector2i(0, 1), 2, true), "item": c.key, "uid": "key_" + c.id, "label": D.item(c.key).name, "case": c.id})
@@ -609,7 +665,8 @@ func _build_trail(z: Dictionary) -> void:
 			_add({"type": "pick", "cell": pc, "icell": p, "item": fk, "uid": uid, "label": D.item(fk).name})
 	for _i in 30:
 		var c = Vector2i(rng.randi_range(0, W - 1), rng.randi_range(0, H - 1))
-		if tile(c) in [T.GRASS, T.SNOW] and not is_solid(c) and not _is_icell(c):
+		if c==Vector2i(W/2+1,H/2+1): continue
+		if tile(c) in [T.GRASS,T.SNOW] and not is_solid(c) and not _is_icell(c):
 			set_solid(c)
 			_add({"type": "decor", "cell": c, "draw": "tree" if rng.randf() < 0.6 else "rock", "v": rng.randf()})
 	var st: Vector2i = trail_cells[0]
@@ -632,95 +689,165 @@ func trail_frac(c: Vector2i) -> float:
 	return float(i) / max(1, trail_len - 1)
 
 # ================================================================== movement & input
-func _unhandled_input(ev: InputEvent) -> void:
-	if not input_enabled or G.paused_count > 0:
-		return
-	var press = false
-	var pos = Vector2.ZERO
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		press = true
-		pos = ev.position
-	if not press:
-		return
-	var wp = get_canvas_transform().affine_inverse() * pos
-	tap_world(wp)
-	get_viewport().set_input_as_handled()
 
-func tap_world(wp: Vector2) -> void:
-	if path.size() > 0:
-		path = []
-		target_obj = null
+func _time_band()->int:
+	var h=G.hour()
+	if h<6 or h>=21:return 0
+	if h<8:return 1
+	if h<12:return 2
+	if h<14:return 3
+	if h<18:return 4
+	return 5
+
+func _sorted()->void:
+	sorted_objs=objs.filter(func(o):return o.type!="spawn")
+	sorted_objs.sort_custom(func(a,b):return _position(a).y < _position(b).y)
+
+func refresh_goal()->void:
+	focus=ThreadPath.goal(self)
+	last_goal=G.s.tracking
+
+func focus_walk()->void:
+	if G.paused_count>0:return
+	refresh_goal()
+	var next=focus.get("o")
+	if next:
+		guiding=true
+		free_camera=Vector2.ZERO
+		go_to_obj(next)
+	else:
+		G.toast.emit("دەست لە نەخشە بدە و ئامانجێک دیاری بکە.")
+
+func _room_spot(o)->Vector2:
+	if zone.sub=="home":return ROOM.get(o.type,Vector2(-900,-900))
+	if o.get("draw","")=="door_out2":return Vector2(633,381)
+	return INN.get(o.type,Vector2(-900,-900))
+
+func _position(o)->Vector2:
+	if zone.kind=="interior":return _room_spot(o)
+	var sz:Vector2i=o.get("size",Vector2i(1,1))
+	return iso(Vector2(o.cell)+Vector2(sz)*0.5)
+
+func _hit_spot(o)->Vector2:
+	var p=_position(o)
+	if zone.kind=="interior":return p
+	match o.type:
+		"res":p.y-=49
+		"door","mark","rest":p.y-=25 if o.get("small",false) else 78
+		"hot","pick":p.y-=31
+		"spring","exit":p.y-=44
+	return p
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if not input_enabled or G.paused_count>0:
+		drag_start=null
 		return
-	# object hit: a tap on an object's own cell (or its standing cell) wins
-	var hit = null
-	var best = 1e9
-	var tg = uniso(wp)
-	var tc = Vector2i(floori(tg.x), floori(tg.y))
-	for o in objs:
-		if not o.has("icell") or o.type == "spawn":
-			continue
-		var osz: Vector2i = o.get("size", Vector2i(1, 1))
-		var inside = tc.x >= o.cell.x and tc.y >= o.cell.y and tc.x < o.cell.x + osz.x and tc.y < o.cell.y + osz.y
-		if inside or o.icell == tc:
-			hit = o
-			if inside:
-				break
-	if hit != null:
+	if ev is InputEventMouseButton and ev.button_index==MOUSE_BUTTON_LEFT:
+		if ev.pressed:
+			drag_start=ev.position
+			moved=false
+		elif drag_start!=null:
+			if not moved:tap_world(get_canvas_transform().affine_inverse()*ev.position)
+			drag_start=null
+		get_viewport().set_input_as_handled()
+	elif ev is InputEventMouseMotion and drag_start!=null and ev.button_mask&MOUSE_BUTTON_MASK_LEFT and zone.kind!="interior":
+		if moved or ev.position.distance_to(drag_start)>14:
+			moved=true
+			free_camera=(free_camera-ev.relative/zoom).limit_length(660)
+			get_viewport().set_input_as_handled()
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		var step={KEY_W:Vector2i(-1,-1),KEY_UP:Vector2i(-1,-1),KEY_D:Vector2i(1,-1),KEY_RIGHT:Vector2i(1,-1),KEY_A:Vector2i(-1,1),KEY_LEFT:Vector2i(-1,1),KEY_S:Vector2i(1,1),KEY_DOWN:Vector2i(1,1)}.get(ev.keycode)
+		if step!=null:
+			target_obj=null
+			_walk_to(player_cell+step)
+		if ev.keycode==KEY_SPACE:focus_walk()
+
+func tap_world(wp:Vector2)->void:
+	path=[]
+	target_obj=null
+	guiding=false
+	var hit=null
+	var best=999.0
+	var interior=zone.kind=="interior"
+	if not interior:
+		for item in sorted_objs:
+			if item.has("icell") and item.type=="door" and cell_center(item.icell).distance_to(wp)<15:
+				go_to_obj(item)
+				return
+	for o in sorted_objs:
+		if not o.has("icell"):continue
+		var p=_hit_spot(o)
+		var r=74.0 if interior else (51.0 if o.type in ["res","pick","hot","exit"] else (64.0 if o.type=="spring" else 98.0))
+		var d=p.distance_to(wp)
+		if d<r and d<best:
+			best=d
+			hit=o
+	if hit!=null:
 		go_to_obj(hit)
 		return
-	# otherwise the nearest sprite (sprites extend upward from their cell)
-	for o in objs:
-		if not o.has("icell") or o.type == "spawn":
-			continue
-		var sz: Vector2i = o.get("size", Vector2i(1, 1))
-		var base = iso(Vector2(o.cell.x + sz.x * 0.5, o.cell.y + sz.y * 0.5))
-		var r = 46.0 + sz.x * 22.0
-		var top = base - Vector2(0, 36 + sz.x * 22)
-		var d: float = min(wp.distance_to(base), wp.distance_to(top))
-		if d < r and d < best:
-			best = d
-			hit = o
-	if hit != null:
-		go_to_obj(hit)
+	if interior:
+		var closest=120.0
+		var at=player_cell
+		for x in W:
+			for y in H:
+				var cell=Vector2i(x,y)
+				var d=wp.distance_to(cell_center(cell))
+				if d<closest and not is_solid(cell):
+					closest=d
+					at=cell
+		_walk_to(at)
 		return
-	var g = uniso(wp)
-	var c = Vector2i(floori(g.x), floori(g.y))
+	var g=uniso(wp)
+	var c=Vector2i(floori(g.x),floori(g.y))
 	if not inb(c):
+		free_camera=Vector2.ZERO
 		return
+	for o in sorted_objs:
+		if not o.has("icell"):continue
+		var rec=Rect2i(o.cell,o.get("size",Vector2i(1,1)))
+		if rec.has_point(c) or o.icell==c:
+			go_to_obj(o)
+			return
 	if is_solid(c):
-		G.toast.emit("ناتوانیت بە ناو ئەوەدا بڕۆیت.")
+		G.toast.emit("ڕێگاکە گیراوە. شوێنێکی نزیکتر هەڵبژێرە.")
 		return
 	_walk_to(c)
 
-func go_to_obj(o: Dictionary) -> void:
-	if o.icell == player_cell:
+func go_to_obj(o:Dictionary)->void:
+	if not o.has("icell"):return
+	free_camera=Vector2.ZERO
+	path=[]
+	if o.icell==player_cell:
 		_arrive_obj(o)
 		return
-	target_obj = o
+	target_obj=o
 	if not _walk_to(o.icell):
-		target_obj = null
+		target_obj=null
 		G.toast.emit("ڕێگایەک بۆ ئەوێ نییە.")
 
 func _walk_to(c: Vector2i) -> bool:
-	if is_solid(c):
-		return false
-	var p = astar.get_id_path(player_cell, c)
-	if p.size() == 0:
-		return false
-	path = Array(p)
+	free_camera=Vector2.ZERO
+	if is_solid(c):return false
+	var p=astar.get_id_path(player_cell,c)
+	if p.is_empty():return false
+	path=Array(p)
 	path.pop_front()
-	if path.is_empty() and target_obj != null:
-		_arrive_obj(target_obj)
+	if path.is_empty():player_pos=cell_center(player_cell)
 	return true
 
-func _arrive_obj(o: Dictionary) -> void:
-	target_obj = null
-	if o.type == "exit" and zone.kind == "trail":
-		pass
+func _arrive_obj(o:Dictionary)->void:
+	target_obj=null
+	guiding=false
 	interacted.emit(o)
 
 func _process(delta: float) -> void:
-	t += delta
+	if not G.settings.reduced_motion:t+=delta
+	_goal_cd+=delta
+	if _goal_cd>0.35 and G.paused_count==0:
+		_goal_cd=0
+		if (_day!=G.day() or _station!=_time_band()) and path.is_empty() and zone.kind=="village":
+			reload_zone()
+		else:refresh_goal()
 	if G.paused_count == 0 and path.size() > 0:
 		var nxt: Vector2i = path[0]
 		var tp = cell_center(nxt)
@@ -742,7 +869,9 @@ func _process(delta: float) -> void:
 	for p in prints:
 		p[2] -= delta * 0.5
 	prints = prints.filter(func(p): return p[2] > 0)
-	cam.position = player_pos + facing * 20.0
+	if zone.kind!="interior":
+		cam.position=player_pos+facing*18.0+free_camera
+		cam.zoom=Vector2.ONE*zoom
 	queue_redraw()
 
 func _on_step(prev: Vector2i, now: Vector2i) -> void:
@@ -754,7 +883,11 @@ func _on_step(prev: Vector2i, now: Vector2i) -> void:
 	if zone.kind == "trail":
 		var r: Dictionary = D.route_between(zone.from, zone.to)
 		var per = float(r.h * 60) / max(1, trail_len - 1)
-		G.advance(int(round(per)), r.exposed, r.cold)
+		var then=G.rescues
+		G.advance(maxi(1,int(round(per))), r.exposed, r.cold)
+		if then!=G.rescues:
+			trail_progress.emit(-1.0)
+			return
 		trail_progress.emit(trail_frac(now))
 	_update_near()
 	arrived_cell.emit(now)
@@ -775,342 +908,156 @@ func _update_near() -> void:
 
 func remove_obj(o: Dictionary) -> void:
 	objs.erase(o)
+	sorted_objs.erase(o)
 	set_solid(o.cell, false)
-	astar.set_point_solid(o.cell, false)
+	astar.set_point_solid(o.cell,false)
+	refresh_goal()
 	_update_near()
 
 # ================================================================== drawing
-func _ground_color(tt: int) -> Color:
-	var grass = {"S": Color("#9db36a"), "N": Color("#8fa77a"), "W": Color("#b3ad6a"), "E": Color("#8aa483")}[region]
-	match tt:
-		T.GRASS: return grass
-		T.PATH: return Color("#d9bf8f")
-		T.WATER: return Color("#5fa3b8")
-		T.STONE: return Color("#cdbfa8")
-		T.ROCK: return Color("#8c7e6a")
-		T.FLOOR: return Color("#c79a6b")
-		T.WALL: return Color("#e3d3b6")
-		T.SNOW: return Color("#eef2f3")
-		T.BRIDGE: return Color("#8a5a35")
-	return grass
-
 func _diamond(c: Vector2) -> PackedVector2Array:
 	var p = iso(c)
 	return PackedVector2Array([p, p + Vector2(TW * 0.5, TH * 0.5), p + Vector2(0, TH), p + Vector2(-TW * 0.5, TH * 0.5)])
-
-func _draw_tiles() -> void:
-	var ci = tiles_node
-	# backdrop mountains (atmospheric silhouettes behind the map)
-	var top = iso(Vector2(0, 0))
-	var far = Color("#b9c4c9") if region != "W" else Color("#cbbfa2")
-	var pts = PackedVector2Array()
-	for i in 13:
-		var x = top.x - W * TW * 0.7 + i * W * TW * 0.12
-		pts.append(Vector2(x, top.y - 140 - (sin(i * 1.7) * 0.5 + 0.5) * 220))
-	pts.append(Vector2(top.x + W * TW, top.y + 40))
-	pts.append(Vector2(top.x - W * TW, top.y + 40))
-	ci.draw_colored_polygon(pts, far)
-	for y in H:
-		for x in W:
-			var c = Vector2i(x, y)
-			var tt = tile(c)
-			var col = _ground_color(tt)
-			var n = float(((x * 73856093) ^ (y * 19349663)) & 15) / 15.0
-			col = col.lightened(n * 0.06) if tt != T.WATER else col
-			if tt == T.WALL:
-				continue
-			ci.draw_colored_polygon(_diamond(Vector2(x, y)), col)
-			if tt == T.PATH:
-				var cc = cell_center(c)
-				ci.draw_circle(cc + Vector2(n * 20 - 10, 4), 3, Color("#bfa173"))
-			elif tt == T.STONE:
-				ci.draw_polyline(_closed(_diamond(Vector2(x, y))), Color("#b3a58d"), 1.0)
-			elif tt == T.FLOOR and zone.kind == "interior":
-				ci.draw_polyline(_closed(_diamond(Vector2(x, y))), Color("#ae835a"), 1.0)
-	# raised edge for the whole board (diorama base)
-	var a = iso(Vector2(0, H))
-	var b = iso(Vector2(W, H))
-	var cc2 = iso(Vector2(W, 0))
-	ci.draw_colored_polygon(PackedVector2Array([a, b, b + Vector2(0, 40), a + Vector2(0, 40)]), Color("#7b5a3c"))
-	ci.draw_colored_polygon(PackedVector2Array([b, cc2, cc2 + Vector2(0, 40), b + Vector2(0, 40)]), Color("#5a3b26"))
-	# interior back walls
-	if zone.kind == "interior":
-		for x in W:
-			_draw_wall_x(ci, x)
-		for y in H:
-			_draw_wall_y(ci, y)
-		for y in range(1, H):
-			if tile(Vector2i(5, y)) == T.WALL:
-				_draw_block(ci, Vector2(5, y), Vector2(1, 1), 70, Color("#eadcc1"), Color("#d6c4a3"), Color("#f3e8d4"))
 
 func _closed(p: PackedVector2Array) -> PackedVector2Array:
 	var q = p.duplicate()
 	q.append(p[0])
 	return q
 
-func _draw_wall_x(ci: CanvasItem, x: int) -> void:
-	var p0 = iso(Vector2(x, 0))
-	var p1 = iso(Vector2(x + 1, 0))
-	var hgt = 150.0
-	ci.draw_colored_polygon(PackedVector2Array([p0, p1, p1 - Vector2(0, hgt), p0 - Vector2(0, hgt)]), Color("#e8d8bb"))
-	ci.draw_line(p0 - Vector2(0, hgt), p1 - Vector2(0, hgt), Color("#c9b28c"), 3)
-	if x % 3 == 1:
-		var m = (p0 + p1) / 2.0 - Vector2(0, 80)
-		ci.draw_line(m - Vector2(20, 10), m + Vector2(20, 10), Color("#d7c39f"), 2)
+func _halo(p:Vector2,r:Vector2,col:Color)->void:
+	draw_texture_rect(glow,Rect2(p-r,2*r),false,col)
+func _sprite(key:String,p:Vector2,width:float,mod=Color.WHITE)->void:
+	var tex=D.tex(key)
+	if tex:
+		var h=width*float(tex.get_height())/tex.get_width()
+		draw_texture_rect(tex,Rect2(p-Vector2(width/2.0,h),Vector2(width,h)),false,mod)
 
-func _draw_wall_y(ci: CanvasItem, y: int) -> void:
-	var p0 = iso(Vector2(0, y))
-	var p1 = iso(Vector2(0, y + 1))
-	var hgt = 150.0
-	ci.draw_colored_polygon(PackedVector2Array([p0, p1, p1 - Vector2(0, hgt), p0 - Vector2(0, hgt)]), Color("#dccaa9"))
-	ci.draw_line(p0 - Vector2(0, hgt), p1 - Vector2(0, hgt), Color("#c9b28c"), 3)
-
-## Isometric box: footprint at cell c with size s and height h.
-func _draw_block(ci: CanvasItem, c: Vector2, s: Vector2, h: float, top: Color, left: Color, right: Color) -> void:
-	var a = iso(c)
-	var b = iso(c + Vector2(s.x, 0))
-	var cc = iso(c + s)
-	var d = iso(c + Vector2(0, s.y))
-	var up = Vector2(0, h)
-	ci.draw_colored_polygon(PackedVector2Array([d, cc, cc - up, d - up]), left)
-	ci.draw_colored_polygon(PackedVector2Array([cc, b, b - up, cc - up]), right)
-	ci.draw_colored_polygon(PackedVector2Array([a - up, b - up, cc - up, d - up]), top)
-
-func _draw() -> void:
-	var dl: Array = []
-	for o in objs:
-		if o.type == "spawn":
-			continue
-		var sz: Vector2i = o.get("size", Vector2i(1, 1))
-		dl.append([o.cell.x + sz.x + o.cell.y + sz.y - 1.0, o])
-	dl.append([player_pos.y / (TH * 0.5) + 0.6, null])
-	dl.sort_custom(func(a, b): return a[0] < b[0])
-	for p in prints:
-		UI.draw_klash_print(self, p[0], p[1], p[2])
-	if path.size() > 0:
-		var lastp = cell_center(path[-1])
-		draw_arc(lastp, 14, 0, TAU, 20, Color(D.C_THREAD, 0.7), 3)
-	for e in dl:
-		if e[1] == null:
-			UI.draw_knot(self, player_pos, facing, abs(sin(bob_t)) * 4.0 if path.size() > 0 else 0.0)
-		else:
-			_draw_obj(e[1])
-	if near_obj != null and near_obj.has("icell"):
-		var sz2: Vector2i = near_obj.get("size", Vector2i(1, 1))
-		var c = iso(Vector2(near_obj.cell.x + sz2.x * 0.5, near_obj.cell.y + sz2.y * 0.5))
-		draw_arc(c + Vector2(0, -4), 26 + sz2.x * 10, 0, TAU, 28, Color(D.C_THREAD, 0.55 + 0.3 * sin(t * 4)), 3)
-
-func _draw_obj(o: Dictionary) -> void:
-	var sz: Vector2i = o.get("size", Vector2i(1, 1))
-	var base = iso(Vector2(o.cell.x + sz.x * 0.5, o.cell.y + sz.y * 0.5))
-	var dr: String = o.get("draw", "")
-	if o.has("sprite") and o.sprite != "":
-		var tx = D.tex(o.sprite)
-		if tx:
-			var wdt = TW * sz.x * (0.62 if o.get("small", false) else 1.05)
-			var hgt = wdt * tx.get_height() / tx.get_width()
-			draw_texture_rect(tx, Rect2(base - Vector2(wdt / 2, hgt - TH * sz.y * 0.32), Vector2(wdt, hgt)), false)
-		return
-	match o.type:
-		"res":
-			_draw_resident(o, base)
-			return
-		"pick":
-			var tx = D.tex(D.item(o.item).art)
-			draw_circle(base, 26 + sin(t * 3) * 3, Color(1, 0.85, 0.5, 0.35))
-			if tx:
-				draw_texture_rect(tx, Rect2(base - Vector2(30, 52), Vector2(60, 60)), false)
+func _draw()->void:
+	if zone.is_empty():return
+	var ir=zone.kind=="interior"
+	if ir:
+		var fire=Vector2(466,358) if zone.sub=="home" else Vector2(406,490)
+		_halo(fire,Vector2(104,73),Color(1,0.47,0.12,0.23+0.065*sin(t*8)))
+		if zone.sub=="home" and G.s.ending!="":
+			_sprite("kilim_piece",Vector2(372,812),189)
+		for i in 18:
+			var p=Vector2(56+fposmod(83*i+sin(i+t*0.5)*12,546),fposmod(i*51-t*(2+i%4),410)+209)
+			draw_circle(p,1.5,Color(1,0.88,0.65,0.44+0.3*sin(t+i)))
+	else:
+		for o in sorted_objs:
+			if o.type in ["decor","door","mark","rest","spring","exit","flag"]:_environment(o)
+	for p in prints:UI.draw_klash_print(self,p[0],p[1],p[2])
+	if not path.is_empty():
+		var prev=player_pos
+		for node in path:
+			var pt=cell_center(node)
+			if pt.distance_to(prev)>2:
+				draw_line(prev,pt,Color(0.21,0.10,0.02,0.5),5,true)
+				draw_dashed_line(prev,pt,Color("#ffd693"),3.0,9.0,true,true)
+			prev=pt
+		draw_arc(prev,16,0,TAU,24,D.HONEY,3,true)
+	for o in sorted_objs:
+		if not o.has("icell"):continue
+		var p=_hit_spot(o)
+		var current=focus.get("o")==o and G.settings.guide
+		var dist=player_pos.distance_to(p)
+		if ir:
+			if current:
+				_target(p,o.label,true)
+			elif o.type=="granny":
+				UI.draw_speech_mark(self,p,t)
 			else:
-				_draw_generic_item(base, o.item)
-			return
-	match dr:
-		"house":
-			_draw_house(o)
-		"wayhouse":
-			_draw_wayhouse(o)
-		"fountain":
-			_draw_fountain(base)
-		"flagpole":
-			UI.draw_pole_flag(self, base, 150, t * 3.0)
-		"wallflag":
-			var p = iso(Vector2(o.cell.x + 0.5, 0)) - Vector2(40, 130)
-			UI.draw_flag(self, Rect2(p, Vector2(84, 54)), t * 2.0)
-		"gate":
-			_draw_gate(o, base)
-		"tree":
-			_draw_tree(base, o.v)
-		"rock":
-			draw_colored_polygon(PackedVector2Array([base + Vector2(-26, 6), base + Vector2(-14, -22), base + Vector2(10, -28), base + Vector2(28, 4), base + Vector2(4, 14)]), Color("#9b8f7d"))
-			draw_colored_polygon(PackedVector2Array([base + Vector2(-14, -22), base + Vector2(10, -28), base + Vector2(4, -8)]), Color("#b5aa98"))
-		"hot_case", "hot_story":
-			_draw_hotspot(o, base)
-		"bed", "mat":
-			_draw_block(self, Vector2(o.cell), Vector2(1, 2) if dr == "bed" else Vector2(1, 1), 18 if dr == "bed" else 8, Color("#a8322d"), Color("#7c2420"), Color("#8f2a25"))
-			if dr == "bed":
-				draw_circle(iso(Vector2(o.cell.x + 0.5, o.cell.y + 0.4)) - Vector2(0, 22), 12, D.C_PAPER)
-		"chest":
-			_draw_block(self, Vector2(o.cell), Vector2(1, 1), 40, Color("#7a4e2c"), Color("#5a3b26"), Color("#6b4428"))
-			draw_rect(Rect2(base - Vector2(6, 34), Vector2(12, 10)), Color("#d9a441"))
-		"window":
-			var wp = iso(Vector2(0, o.cell.y + 0.5)) - Vector2(10, 110)
-			draw_colored_polygon(PackedVector2Array([wp, wp + Vector2(30, 15), wp + Vector2(30, 75), wp + Vector2(0, 60)]), Color("#ffe9a8"))
-			draw_polyline(PackedVector2Array([wp, wp + Vector2(30, 15), wp + Vector2(30, 75), wp + Vector2(0, 60), wp]), D.C_WALNUT, 4)
-			if not G.fact("got_key"):
-				draw_circle(base + Vector2(0, -30), 8 + sin(t * 4) * 2, Color(D.K_SUN, 0.9))
-		"mirror":
-			draw_rect(Rect2(base - Vector2(14, 90), Vector2(28, 50)), Color("#cfe3ea"))
-			draw_rect(Rect2(base - Vector2(14, 90), Vector2(28, 50)), D.C_WALNUT, false, 3)
-		"hearth":
-			_draw_block(self, Vector2(o.cell), Vector2(2 if o.cell.x == 8 else 2, 1), 50, Color("#b9a68a"), Color("#8c7a62"), Color("#a08c70"))
-			var fire = iso(Vector2(o.cell.x + 1, o.cell.y + 1)) - Vector2(0, 20)
-			draw_circle(fire, 10 + sin(t * 9) * 2, Color("#ff9a2e"))
-			draw_circle(fire - Vector2(0, 6), 6, Color("#ffd15c"))
-			# kettle steam
-			for i in 3:
-				var sp = fire - Vector2(-8 + i * 8, 40 + fmod(t * 30 + i * 13, 40))
-				draw_circle(sp, 5, Color(1, 1, 1, 0.35))
-		"rug":
-			_draw_block(self, Vector2(o.cell), Vector2(1, 1), 4, Color("#7e8c69"), Color("#5f6a4f"), Color("#6c785a"))
-			UI.draw_speech_mark(self, base - Vector2(0, 70), t)
-		"kilim":
-			_draw_kilim(o)
-		"hook":
-			draw_line(base - Vector2(0, 100), base - Vector2(0, 70), D.C_WALNUT, 4)
-			if G.s.notes.size() > 0:
-				draw_rect(Rect2(base - Vector2(12, 72), Vector2(24, 30)), D.C_PAPER)
-		"door_out", "door_out2":
-			_draw_block(self, Vector2(o.cell), Vector2(1, 1), 110, Color("#2f6fae"), Color("#245a8f"), Color("#2f6fae"))
-		"bench":
-			_draw_block(self, Vector2(o.cell), Vector2(2, 1), 30, Color("#7a4e2c"), Color("#5a3b26"), Color("#6b4428"))
-			var bp = iso(Vector2(o.cell.x + 1, o.cell.y + 0.2)) - Vector2(0, 80)
-			draw_colored_polygon(PackedVector2Array([bp + Vector2(-26, 0), bp + Vector2(26, 0), bp + Vector2(22, 46), bp + Vector2(-22, 46)]), Color("#8f5b33"))
-			draw_line(bp + Vector2(-22, 40), bp + Vector2(22, 40), D.C_THREAD, 3)
-		"table":
-			_draw_block(self, Vector2(o.cell), Vector2(1, 1), 26, Color("#8a5a35"), Color("#5a3b26"), Color("#6b4428"))
+				UI.gem(self,p,10 if o.type!="leave" else 14,Color("#071e24cd"),Color("#ffe2ac"))
+				draw_circle(p,2.5,D.HONEY)
+			continue
+		if o.type=="res":
+			var k=["basket","tea_glass","bread","seed_pouch","rolling_pin","copper_bowl","wool","kettle"][int(D.RES[o.rid].n)%8]
+			_sprite(k,p+Vector2(0,56),47,Color("#ddc9aa"))
+			UI.draw_speech_mark(self,p,t+o.cell.x)
+			if dist<110 and not current:_tag(p-Vector2(0,54),o.label)
+		elif o.type=="pick":
+			_halo(p,Vector2(48,39),Color(1,0.83,0.42,0.43))
+			_sprite(D.item(o.item).art,p+Vector2(0,34+sin(t*2)*2),72)
+			if not current:UI.gem(self,p-Vector2(0,36),7,D.C_THREAD)
+		elif o.type=="hot":
+			var story=o.has("story")
+			var finished=G.story_state(o.story)=="done" if story else G.case_state(o.case)=="solved"
+			if not finished:
+				var key="letter" if story else D.item(D.CASE[o.case].key).art
+				if not story and not G.has(D.CASE[o.case].key):key="journal"
+				_halo(p,Vector2(31,29),Color(0,0,0,0.74))
+				UI.gem(self,p,28,D.NIGHT,D.SILVER if story else D.HONEY)
+				_sprite(key,p+Vector2(0,18),36)
+			else:
+				UI.gem(self,p,8,D.C_SAGE)
+		elif o.type=="exit":
+			_tag(p-Vector2(0,72),D.V[o.to].name)
+		elif o.type=="door" and o.get("sub","")=="home":
+			_tag(p+Vector2(0,68),"ماڵەکەت")
+		elif o.type=="mark" and dist<170:_tag(p+Vector2(0,70),o.label)
+		if current:_target(p,"",false)
+	if not ir and G.is_night():
+		_halo(player_pos,Vector2(155,135) if G.has("lantern") else Vector2(70,58),Color(1.0,0.6,0.18,0.43))
+	if free_camera.length()>80:draw_dashed_line(player_pos,cam.position,Color(D.HONEY,0.45),2.0,9.0)
+	UI.draw_knot(self,player_pos,facing,absf(sin(bob_t))*2 if path.size()>0 and not G.settings.reduced_motion else 0.0,0.88 if ir else 1.03)
 
-func _draw_generic_item(p: Vector2, key: String) -> void:
-	var col = D.C_THREAD
-	match key:
-		"copper_bowl": col = Color("#c26a2e")
-		"bell": col = Color("#d9a441")
-		"spindle": col = Color("#8a5a35")
-		"letter": col = D.C_PAPER
-		"daf": col = Color("#e8cf9a")
-		"klash": col = Color("#f0eadc")
-		"coin_purse": col = Color("#7a4e2c")
-		"clay_jug": col = Color("#b8613a")
-		"lantern": col = Color("#ffcf5c")
-		"apple": col = D.K_RED
-		"sewing_kit": col = Color("#6d7fa8")
-		"old_photo": col = Color("#e9e1cf")
-	draw_circle(p - Vector2(0, 22), 20, D.C_INK)
-	draw_circle(p - Vector2(0, 22), 17, col)
-	draw_arc(p - Vector2(0, 22), 10, 0.5, 4.0, 10, Color(1, 1, 1, 0.6), 3)
+func _target(p:Vector2,label:String,indoor:bool)->void:
+	_halo(p,Vector2(64,60),Color(1,0.65,0.12,0.35))
+	var r=(22 if indoor else 44)+sin(t*3)*3
+	draw_arc(p,r,0,TAU,48,Color("#ffebba"),2.5,true)
+	draw_arc(p,r+5,t*0.75,t*0.75+2.2,24,Color("#ffab4c"),3.2,true)
+	if indoor:
+		UI.gem(self,p,11,D.C_THREAD)
+		if label!="":_tag(p+Vector2(0,57),label)
+	else:
+		UI.gem(self,p-Vector2(0,r+14),8,D.C_THREAD)
 
-func _draw_resident(o: Dictionary, base: Vector2) -> void:
-	# No human figures: a station mark with the person's work emblem and a speech knot.
-	draw_circle(base + Vector2(0, 4), 22, Color(0, 0, 0, 0.15))
-	_draw_block(self, Vector2(o.cell) + Vector2(0.2, 0.2), Vector2(0.6, 0.6), 18, Color("#c9a77a"), Color("#8a5a35"), Color("#a06a40"))
-	if o.get("sleep", false):
+func _tag(p:Vector2,txt:String)->void:
+	var width=clampf(D.font_body.get_string_size(txt,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+30.0,82.0,280)
+	if zone.kind=="interior":p.x=clampf(p.x,width/2+8,712-width/2)
+	draw_style_box(UI.box(Color("#0b2226ea"),Color("#748578"),1,11,0),Rect2(p-Vector2(width/2,21),Vector2(width,42)))
+	draw_string(D.font_body,p+Vector2(-width/2,8),txt,HORIZONTAL_ALIGNMENT_CENTER,width,23,Color("#ffe5bc"))
+
+func _environment(o)->void:
+	var p=_position(o)
+	var delta=(p-cam.position).abs()
+	if delta.x>830 or delta.y>1300:return
+	if o.type=="decor":
+		var variant=3
+		if o.draw=="tree":
+			var ix=int(o.v*6)%5
+			var trees={"N":[1,0,5,0,1],"E":[0,0,2,1,5],"W":[5,6,0,5,1],"S":[0,2,1,0,5]}
+			variant=trees[region][ix]
+			if season=="پاییز" and variant in [0,2]:variant=6
+		var height=58+o.v*57 if variant in [3,5] else 136+o.v*100
+		var fade=0.46 if absf(player_pos.x-p.x)<64 and player_pos.y<p.y and player_pos.y>p.y-height else 1.0
+		tiles_node.plant(self,p,variant,height,Color(1,1,1,fade))
+		return
+	if o.type=="flag":
+		UI.draw_pole_flag(self,p,145,t*2.7)
+		return
+	if o.type=="exit":
+		tiles_node.plant(self,p,8,105)
+		return
+	var key=o.get("sprite","")
+	var sz=255.0
+	if o.type=="door":
+		key={"home":"family_home","house_A":"teahouse","house_B":"bakery","house_C":"loom_house","wayhouse":"wayhouse"}.get(o.sub,"family_home")
+		sz=232.0
+	if o.type=="spring":
+		key="spring"
+		sz=125
+	if o.type=="rest":sz=197
+	if o.get("small",false):sz=99
+	var anchor=p+Vector2(0,sz*0.28)
+	var faded=player_pos.y<anchor.y-23 and player_pos.y>anchor.y-sz and absf(player_pos.x-anchor.x)<0.38*sz
+	_halo(anchor-Vector2(-sz*0.05,sz*0.16),Vector2(sz*0.72,sz*0.27),Color(0.022,0.04,0.04,0.72))
+	var col=Color(0.95,0.93,0.85,0.66 if faded else 1.0)
+	_sprite(key,anchor,sz,col)
+	if o.type=="door" and o.get("flag",false):
+		UI.draw_pole_flag(self,p-Vector2(54,sz*0.56),83,t*2.8)
+	if o.type=="door" and G.is_night():
+		_halo(p-Vector2(19,38),Vector2(72,71),Color(1,0.76,0.26,0.65))
+	if o.type=="spring" and (zone.id!="V01" or G.case_state("M01")=="solved"):
 		for i in 3:
-			draw_circle(base - Vector2(-10 + i * 10, 46 + i * 12 + sin(t * 2 + i) * 2), 4 + i, Color(1, 1, 1, 0.6))
-	else:
-		UI.draw_speech_mark(self, base - Vector2(0, 58), t + o.cell.x)
-
-func _draw_house(o: Dictionary) -> void:
-	var c = Vector2(o.cell)
-	var wall = Color("#e6cfa8") if region != "N" else Color("#d9cdb8")
-	_draw_block(self, c, Vector2(3, 3), 96, wall.darkened(0.05), wall.darkened(0.22), wall.darkened(0.1))
-	# flat earthen roof with a parapet and beams
-	var up = Vector2(0, 96)
-	var a = iso(c) - up
-	var b = iso(c + Vector2(3, 0)) - up
-	var cc = iso(c + Vector2(3, 3)) - up
-	var d = iso(c + Vector2(0, 3)) - up
-	draw_colored_polygon(PackedVector2Array([a, b, cc, d]), Color("#b99a6e"))
-	draw_polyline(PackedVector2Array([a, b, cc, d, a]), Color("#8a6a45"), 4)
-	for i in 4:
-		var bp = iso(c + Vector2(i * 0.9 + 0.3, 3)) - Vector2(0, 88)
-		draw_circle(bp, 5, D.C_WALNUT)
-	# blue door on the front-left face
-	var dc = iso(c + Vector2(1.5, 3))
-	var door_col = Color("#2f6fae") if o.get("sub", "") == "home" else Color("#3c7f8c")
-	draw_colored_polygon(PackedVector2Array([dc + Vector2(-16, -8), dc + Vector2(16, 8), dc + Vector2(16, -50), dc + Vector2(-16, -66)]), door_col)
-	draw_circle(dc + Vector2(8, -24), 3, D.K_SUN)
-	# window with light at night
-	var wc = iso(c + Vector2(3, 1.5))
-	var lit = Color("#ffd779") if G.is_night() else Color("#5b6f7a")
-	draw_colored_polygon(PackedVector2Array([wc + Vector2(-14, -50), wc + Vector2(8, -61), wc + Vector2(8, -35), wc + Vector2(-14, -24)]), lit)
-	if o.get("flag", false):
-		UI.draw_pole_flag(self, iso(c + Vector2(0.4, 0.4)) - up, 90, t * 3.0 + c.x)
-
-func _draw_wayhouse(o: Dictionary) -> void:
-	var c = Vector2(o.cell)
-	_draw_block(self, c, Vector2(3, 3), 110, Color("#d8c3a0"), Color("#b39a75"), Color("#c8b089"))
-	for side in 2:
-		var dc = iso(c + Vector2(1.5, 3)) if side == 0 else iso(c + Vector2(3, 1.5))
-		var shut = G.case_state("M12") != "solved"
-		var col = Color("#7a5a3a") if shut else Color("#2f6fae")
-		draw_colored_polygon(PackedVector2Array([dc + Vector2(-16, -8 if side == 0 else 8), dc + Vector2(16, 8 if side == 0 else -8), dc + Vector2(16, -50 if side == 0 else -66), dc + Vector2(-16, -66 if side == 0 else -50)]), col)
-	UI.draw_pole_flag(self, iso(c + Vector2(0.4, 0.4)) - Vector2(0, 110), 90, t * 3.0)
-
-func _draw_fountain(base: Vector2) -> void:
-	_draw_block(self, Vector2(G.s.pos[0], G.s.pos[1]) * 0 + uniso(base) - Vector2(0.5, 0.5), Vector2(1, 1), 22, Color("#cbbfa8"), Color("#a69881"), Color("#b8ab93"))
-	var flowing = G.case_state("M01") == "solved" or zone.id != "V01"
-	var wc = base - Vector2(0, 22)
-	draw_colored_polygon(PackedVector2Array([wc + Vector2(-34, 0), wc + Vector2(0, -17), wc + Vector2(34, 0), wc + Vector2(0, 17)]), Color("#6fb6c9") if flowing else Color("#8e7b62"))
-	if flowing:
-		for i in 4:
-			var ph = fmod(t * 1.5 + i * 0.25, 1.0)
-			draw_arc(wc, 6 + ph * 26, 0, TAU, 18, Color(1, 1, 1, 0.5 * (1.0 - ph)), 2)
-		draw_line(wc - Vector2(0, 40), wc, Color("#a7dbe8"), 4)
-	draw_rect(Rect2(wc - Vector2(4, 46), Vector2(8, 26)), Color("#9b8f7d"))
-
-func _draw_gate(o: Dictionary, base: Vector2) -> void:
-	draw_line(base + Vector2(-26, 0), base + Vector2(-26, -70), D.C_WALNUT, 6)
-	draw_line(base + Vector2(26, 0), base + Vector2(26, -70), D.C_WALNUT, 6)
-	draw_line(base + Vector2(-32, -64), base + Vector2(32, -64), D.C_WALNUT, 6)
-	draw_rect(Rect2(base + Vector2(-34, -96), Vector2(68, 28)), D.C_PAPER)
-	draw_rect(Rect2(base + Vector2(-34, -96), Vector2(68, 28)), D.C_WALNUT, false, 2)
-	var known: bool = G.s.walked.has(o.get("route", ""))
-	draw_circle(base + Vector2(0, -82), 7, D.C_THREAD if known else D.C_SAGE)
-
-func _draw_tree(base: Vector2, v: float) -> void:
-	draw_line(base, base - Vector2(0, 40), Color("#6b4a2f"), 8)
-	var snow = region == "N" and G.season() == "زستان"
-	var leaf = Color("#6f8f4e").lerp(Color("#8ea55c"), v) if not snow else Color("#e9eef0")
-	if G.season() == "پاییز":
-		leaf = Color("#c98a3c").lerp(Color("#a8582d"), v)
-	draw_circle(base - Vector2(0, 66), 30 + v * 8, leaf.darkened(0.15))
-	draw_circle(base - Vector2(10, 74), 22 + v * 5, leaf)
-	draw_circle(base - Vector2(-12, 60), 18, leaf.lightened(0.08))
-
-func _draw_hotspot(o: Dictionary, base: Vector2) -> void:
-	var done = false
-	if o.has("case"):
-		done = G.case_state(o.case) == "solved"
-	elif o.has("story"):
-		done = G.story_state(o.story) == "done"
-	_draw_block(self, Vector2(o.cell) + Vector2(0.15, 0.15), Vector2(0.7, 0.7), 30, Color("#c9a77a"), Color("#8a5a35"), Color("#a06a40"))
-	if not done:
-		var p = base - Vector2(0, 54)
-		draw_circle(p, 12 + sin(t * 3) * 2, Color(D.C_THREAD, 0.35))
-		draw_circle(p, 7, D.C_THREAD)
-		draw_line(p + Vector2(0, 7), p + Vector2(-8, 22), D.C_THREAD, 3)
-	else:
-		draw_circle(base - Vector2(0, 46), 8, D.C_SAGE)
-
-func _draw_kilim(o: Dictionary) -> void:
-	var c = Vector2(o.cell)
-	var a = iso(c)
-	var b = iso(c + Vector2(2, 0))
-	var cc = iso(c + Vector2(2, 1))
-	var d = iso(c + Vector2(0, 1))
-	draw_colored_polygon(PackedVector2Array([a, b, cc, d]), Color("#a8322d"))
-	draw_polyline(PackedVector2Array([a, b, cc, d, a]), Color("#e0c27a"), 3)
-	var m = (a + cc) / 2.0
-	var fixed = G.s.ending == "home"
-	if fixed:
-		UI.draw_sun(self, m, 14, D.K_SUN)
-	else:
-		draw_colored_polygon(PackedVector2Array([m + Vector2(-16, 0), m + Vector2(0, -8), m + Vector2(16, 0), m + Vector2(0, 8)]), Color("#ffe9a8"))
+			draw_circle(p+Vector2(-5,-24+fposmod(t*64+i*9,27)),2,Color(0.7,0.9,1,0.83))

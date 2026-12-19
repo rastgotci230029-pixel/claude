@@ -1,12 +1,17 @@
 extends Node
 ## Immutable game definitions loaded from data/world.json (built by tools/build_data.js).
 
+const NIGHT := Color("#0b2024")
+const SURFACE := Color("#163339")
+const HONEY := Color("#f2c68a")
+const SILVER := Color("#c5d6cf")
+const HAIR := Color("#466163")
 const C_THREAD := Color("#F37205")
-const C_INK := Color("#111110")
+const C_INK := Color("#14262a")
 const C_PAPER := Color("#F7F4ED")
-const C_WALNUT := Color("#5A3B26")
-const C_POME := Color("#A8322D")
-const C_SAGE := Color("#7E8C69")
+const C_WALNUT := Color("#544431")
+const C_POME := Color("#90411e")
+const C_SAGE := Color("#568371")
 const K_RED := Color("#ED2939")
 const K_GREEN := Color("#278A48")
 const K_SUN := Color("#FEBD11")
@@ -45,6 +50,9 @@ func _ready() -> void:
 	residents = d.RESIDENTS
 	for r in residents:
 		RES[r.id] = r
+		var portraits = {"V01_1":"grandmother_piroze","V01_4":"baker_amina","V02_1":"weaver_gulala","V03_1":"shepherd_azad"}
+		if portraits.has(r.id):
+			r.portrait = portraits[r.id]
 	items = d.ITEMS
 	motif = d.MOTIF
 	move = d.MOVE
@@ -57,20 +65,20 @@ func _ready() -> void:
 		STORY[s.id] = s
 	journeys = d.JOURNEYS
 	shops = d.SHOPS
+	var stores={"V01":["olive_oil","seed_pouch","salt","onion","lentils"],"V02":["saj","bulgur","sickle","watering_can"],"V03":["sewing_kit","rope"],"V04":["planks","wood_saw","pegs","hammer"],"V05":["tea_leaves","mint","kettle"],"V06":["wool_socks","blanket"],"V08":["stockpot","milk","onion","olive_oil"],"V09":["fishing_rod","fishing_net","oar"],"V11":["wool","rope","pegs","shears"],"V13":["hoe","watering_can","trowel","basket"],"V20":["stockpot","mortar","rolling_pin","wax"],"V24":["tent_roll","compass","tinder_box"]}
+	for village in stores:
+		for k in stores[village]:
+			if k not in shops[village][1]:shops[village][1].append(k)
 	inns = d.INNS
 	camps = d.CAMPS
 	family_notes = d.FAMILY_NOTES
 	_load_fonts()
 
 func _load_fonts() -> void:
-	var ar = load("res://assets/fonts/NotoSansArabic-arabic.woff2") as FontFile
-	var la = load("res://assets/fonts/NotoSansArabic-latin.woff2") as FontFile
-	var kar = load("res://assets/fonts/NotoKufiArabic-arabic.woff2") as FontFile
-	var kla = load("res://assets/fonts/NotoKufiArabic-latin.woff2") as FontFile
-	font_body = ar
-	font_body.fallbacks = [la]
-	font_head = kar
-	font_head.fallbacks = [kla, ar, la]
+	font_body = load("res://assets/fonts/Rabar_043.ttf") as FontFile
+	font_head = load("res://assets/fonts/Rabar_038.ttf") as FontFile
+	font_body.allow_system_fallback = false
+	font_head.allow_system_fallback = false
 
 func tex(key: String) -> Texture2D:
 	if key == "" or key == null:
@@ -87,7 +95,7 @@ func tex(key: String) -> Texture2D:
 func item(k: String) -> Dictionary:
 	var a: Array = items.get(k, ["؟", "supply", 0, 0])
 	var eff = a[4] if a.size() > 4 else null
-	var art = k
+	var art = {"kilim":"kilim_piece", "flatbread":"bread", "parcel":"letter", "fried_eggs":"eggs", "lentil_soup":"stockpot"}.get(k,k)
 	if a.size() > 5 and a[5] != null:
 		art = a[5]
 	return {"key": k, "name": a[0], "group": a[1], "g": a[2], "price": a[3], "eff": eff, "art": art}

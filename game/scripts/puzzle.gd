@@ -31,16 +31,26 @@ func _ready() -> void:
 	UI.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
 	var bg = ColorRect.new()
-	bg.color = D.C_PAPER
-	UI.full(bg)
+	bg.color = D.NIGHT
+	bg.position=Vector2(-720,-640)
+	bg.size=Vector2(2160,2560)
+	bg.mouse_filter=Control.MOUSE_FILTER_STOP
 	add_child(bg)
 	var top = UI.vbox(8)
-	top.position = Vector2(30, 40)
-	top.size = Vector2(660, 200)
+	top.position = Vector2(40, 49)
+	top.size = Vector2(640, 200)
 	add_child(top)
-	top.add_child(UI.label(title_text, 40, D.C_POME, true))
-	var h = UI.label(help_text, 26)
-	h.custom_minimum_size = Vector2(660, 0)
+	var title_row=UI.hbox(15)
+	var ti=UI.label(title_text,36,D.HONEY,true)
+	ti.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	ti.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	var picture={"spouts":"copper_bowl","columns":"spindle","herd":"bell","beams":"letter","rhythm":"daf","soles":"klash","balance":"coin_purse","seating":"clay_jug","reflect":"lantern","pegs":"apple","knot":"sewing_kit","echo":"old_photo","seam":"satchel","oven":"bread","apples":"apple"}.get(kind,"kilim_piece")
+	title_row.add_child(UI.icon(picture,84))
+	title_row.add_child(ti)
+	top.add_child(title_row)
+	var h = UI.label(help_text, 26,D.C_PAPER)
+	h.add_theme_font_size_override("font_size",mini(29,int(26*G.settings.text_scale)))
+	h.custom_minimum_size = Vector2(640, 0)
 	top.add_child(h)
 	board = Control.new()
 	board.position = Vector2(40, 290)
@@ -49,24 +59,29 @@ func _ready() -> void:
 	board.draw.connect(_draw_board)
 	board.gui_input.connect(_board_input)
 	add_child(board)
-	status = UI.label("", 28, D.C_WALNUT)
+	status = UI.label("", 26, D.HONEY)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_font_size_override("font_size",25)
 	status.position = Vector2(30, 950)
 	status.size = Vector2(660, 60)
 	add_child(status)
-	hint_lbl = UI.label("", 26, D.C_SAGE.darkened(0.3))
-	hint_lbl.position = Vector2(30, 1000)
+	hint_lbl = UI.label("", 24, D.SILVER)
+	hint_lbl.add_theme_font_size_override("font_size",23)
+	hint_lbl.position = Vector2(30, 1029)
 	hint_lbl.size = Vector2(660, 70)
 	add_child(hint_lbl)
-	var row = UI.hbox(10)
+	var row = UI.hbox(7)
 	row.position = Vector2(24, 1150)
 	row.size = Vector2(672, 90)
 	add_child(row)
 	var closeb = UI.button("داخستن", func(): _close(), false, 26)
-	var undo = UI.button("گەڕانەوە", func(): _undo(), false, 26)
+	var undo = UI.button("پاشەکشە", func(): _undo(), false, 26)
 	var restart = UI.button("سەرلەنوێ", func(): _reset(), false, 26)
 	hint_btn = UI.button("ڕێنمایی", func(): _show_hint(), false, 26)
-	guide_btn = UI.button("یارمەتیی تەواو", func(): _guide(), false, 26)
+	guide_btn = UI.button("چارەسەر", func(): _guide(), false, 26)
 	for b in [closeb, undo, restart, hint_btn, guide_btn]:
+		UI.skin(b,b==guide_btn,true)
+		b.add_theme_font_size_override("font_size",22)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)
 	guide_btn.visible = false
@@ -77,6 +92,7 @@ func _exit_tree() -> void:
 	G.unpause()
 
 func _close() -> void:
+	if done:return
 	closed.emit()
 	queue_free()
 
@@ -84,6 +100,14 @@ func _process(delta: float) -> void:
 	t += delta
 	if st.has("play"):
 		_tick_playback(delta)
+	elif st.has("flash_t") and st.flash_t>0:
+		st.flash_t-=delta
+		if st.flash_t<=0:st.flash=-1
+	if kind=="oven" and not done:
+		st.x+=st.dir*delta*(0.43 if G.settings.difficulty=="story" else 0.60)
+		if st.x>1.0 or st.x<0.0:
+			st.dir=-st.dir
+			st.x=clampf(st.x,0.0,1.0)
 	board.queue_redraw()
 
 func _push() -> void:
@@ -117,6 +141,7 @@ func _win() -> void:
 
 # ================================================================ setup per kind
 func _reset() -> void:
+	if done:return
 	history.clear()
 	done = false
 	status.text = ""
@@ -142,10 +167,11 @@ func _reset() -> void:
 		_start_playback()
 
 func _show_hint() -> void:
+	if hint_lbl.text!="":guide_btn.visible=true
 	var hints = {
 		"spouts": "ئەڵقەکانی سەر هەر لوولەیەک بژمێرە. لەو لوولەیەوە دەست پێ بکە کە کەمترین ئەڵقەی هەیە.",
 		"columns": "دوو ستوون هەڵبژێرە بۆ گۆڕینەوە. لە ڕاستەوە بۆ چەپ: کورتترین بۆ درێژترین.",
-		"herd": "بەرخەکە تا بەردێک یان لێوار دەخلیسکێت. سەرەتا بەرەو سەرەوە بیبە.",
+		"herd": "زەنگۆڵەکە تا بەردێک یان لێوار دەخلیسکێت. سەرەتا بەرەو سەرەوە بیبە.",
 		"beams": "هەر داری بانێک دراوسێکانیشی دەجووڵێنێت. لە لای ڕاستەوە دەست پێ بکە.",
 		"rhythm": "گوێ بگرە یان سەیری درەوشانەوەکە بکە: دووم (گەورە) و تەک (بچووک).",
 		"soles": "شوێنپێ بە پێچەوانەوە لەسەر بەفر دەکەوێت: نەخشەکە لە کۆتاییەوە بخوێنەوە.",
@@ -160,6 +186,9 @@ func _show_hint() -> void:
 		"apples": "سێوە ساغەکان سوورن و بێ پەڵەن. تەنها ئەوانە هەڵبژێرە.",
 	}
 	hint_lbl.text = hints.get(kind, "")
+	if kind=="seam" and st.i<12:
+		var ref=_case_at(st.i+1)
+		hint_lbl.text=D.motif[ref.seam[1]]+"   ·   "+D.move[ref.seam[2]]
 
 func _guide() -> void:
 	match kind:
@@ -234,7 +263,7 @@ func _check() -> void:
 # ================================================================ spouts (M01)
 const SPOUT_RINGS := [3, 1, 2]
 func _spout_x(i: int) -> float:
-	return 130.0 + i * 190.0
+	return 116.0 + i * 204.0
 func _in_spouts(p: Vector2) -> void:
 	for i in 3:
 		if abs(p.x - _spout_x(i)) < 80 and p.y > 80 and p.y < 420:
@@ -250,22 +279,29 @@ func _in_spouts(p: Vector2) -> void:
 				if st.open.size() > 0:
 					st.open.pop_back()
 				_wrong("لوولەکە قوڕ دەکات و کەناڵی کۆتایی وشک دەبێتەوە.")
-func _draw_spouts() -> void:
-	board.draw_rect(Rect2(20, 40, 600, 240), Color("#b9a68a"))
-	for row in 4:
-		for col in 6:
-			board.draw_rect(Rect2(20 + col * 100 + (50 if row % 2 else 0), 40 + row * 60, 98, 58), Color("#a8957a"), false, 2)
+func _draw_spouts()->void:
+	board.draw_texture_rect(D.tex("spouts"),Rect2(0,0,640,640),false)
 	for i in 3:
-		var x = _spout_x(i)
-		board.draw_rect(Rect2(x - 22, 250, 44, 70), Color("#8c7a62"))
-		for r in SPOUT_RINGS[i]:
-			board.draw_rect(Rect2(x - 28, 262 + r * 16, 56, 8), Color("#c26a2e"))
-		if st.open.has(i):
-			for k in 6:
-				var yy = 330.0 + fmod(t * 200 + k * 40, 220)
-				board.draw_circle(Vector2(x + sin(yy * 0.05) * 3, yy), 9, Color("#6fb6c9"))
-	board.draw_rect(Rect2(30, 540, 580, 70), Color("#6fb6c9") if st.open.size() == 3 else Color("#8e7b62"))
-	board.draw_rect(Rect2(30, 540, 580, 70), D.C_WALNUT, false, 3)
+		var x=_spout_x(i)
+		var on=st.open.has(i)
+		board.draw_style_box(UI.box(Color("#0b2428ed"),D.HONEY,2,18,0),Rect2(x-68,142,136,56))
+		for n in SPOUT_RINGS[i]:
+			var b=Vector2(x+(n-(SPOUT_RINGS[i]-1)*0.5)*35,170)
+			board.draw_arc(b,11,0,TAU,24,Color("#7ee5d2") if on else D.HONEY,4,true)
+		if on:
+			var ps=PackedVector2Array()
+			for j in 30:
+				ps.append(Vector2(x+sin(j*0.51+t*4.5)*1.6,355.0+j*6))
+			board.draw_polyline(ps,Color("#b6e6ed94"),15,true)
+			board.draw_polyline(ps,Color("#e3fff5c4"),4,true)
+			for j in 8:
+				var dy=fposmod(t*226+j*24,176)
+				board.draw_circle(Vector2(x+sin(j)*6,354.0+dy),3.7,Color("#ceffffdd"))
+			for j in 3:
+				var f=fposmod(t*0.74+j/3.0,1.0)
+				board.draw_set_transform(Vector2(x,538),0,Vector2(1,0.26))
+				board.draw_arc(Vector2.ZERO,8+57*f,0,TAU,40,Color(0.86,1,1,1.0-f),3,true)
+			board.draw_set_transform(Vector2.ZERO)
 
 # ================================================================ columns (M02)
 func _col_rect(i: int) -> Rect2:
@@ -295,8 +331,7 @@ func _draw_columns() -> void:
 		board.draw_rect(r, D.C_THREAD if st.sel == i else D.C_WALNUT, false, 4 if st.sel == i else 2)
 		for k in st.h[i]:
 			var y = r.end.y - 30 - k * 100
-			board.draw_circle(Vector2(r.get_center().x, y), 34, D.C_POME)
-			board.draw_arc(Vector2(r.get_center().x, y), 22, 0, TAU, 20, Color("#e07a6e"), 3)
+			board.draw_texture_rect(D.tex("wool"),Rect2(r.get_center().x-40,y-48,80,80),false)
 	board.draw_line(Vector2(B - 60, 625), Vector2(60, 625), D.C_SAGE, 4)
 	board.draw_colored_polygon(PackedVector2Array([Vector2(50, 625), Vector2(70, 612), Vector2(70, 638)]), D.C_SAGE)
 
@@ -324,22 +359,20 @@ func _in_herd(p: Vector2) -> void:
 	if st.moves > 10 and st.p != st.goal:
 		_wrong("بەرخەکە ماندوو بوو. دووبارە هەوڵ بدە.")
 		_reset()
-func _draw_herd() -> void:
+func _draw_herd()->void:
+	board.draw_texture_rect(D.tex("pasture"),Rect2(0,0,B,B),false)
 	for x in 5:
 		for y in 5:
-			var r = _cell5(Vector2i(x, y))
-			board.draw_rect(r, Color("#a9bf7a") if (x + y) % 2 else Color("#9db36a"))
+			var r = _cell5(Vector2i(x,y))
+			board.draw_style_box(UI.box(Color("#141f2068") if (x+y)%2 else Color("#081a2035"),Color("#e8d9ab67"),1,10,0),r)
 	for rk in st.rocks:
-		var c = _cell5(rk).get_center()
-		board.draw_circle(c, 46, Color("#8c7e6a"))
-		board.draw_circle(c - Vector2(10, 10), 20, Color("#a89a84"))
-	var g = _cell5(st.goal)
-	board.draw_rect(g.grow(-8), Color("#7b5a3c"), false, 6)
-	board.draw_line(g.position + Vector2(10, 58), g.end - Vector2(10, 58), Color("#7b5a3c"), 4)
-	var lc = _cell5(st.p).get_center()
-	board.draw_circle(lc, 38, Color("#f4efe4"))
-	board.draw_circle(lc + Vector2(26, -10), 16, Color("#3b2f27"))
-	board.draw_circle(lc + Vector2(0, 30), 8, D.K_SUN)
+		var r=_cell5(rk)
+		board.draw_texture_rect_region(D.tex("wild"),r.grow(-6),Rect2(1,341,319,268))
+	board.draw_texture_rect(D.tex("sheepfold"),_cell5(st.goal),false)
+	var lc=_cell5(st.p).get_center()
+	board.draw_circle(lc,51,Color("#0c2029cc"))
+	board.draw_arc(lc,51,0,TAU,36,D.HONEY,3.0,true)
+	board.draw_texture_rect(D.tex("bell"),_cell5(st.p).grow(-15),false)
 
 # ================================================================ beams (M04)
 func _beam_rect(i: int) -> Rect2:
@@ -360,7 +393,10 @@ func _draw_beams() -> void:
 	for i in 6:
 		var r = _beam_rect(i)
 		var off = -60.0 if st.b[i] == 1 else 0.0
-		board.draw_rect(Rect2(r.position + Vector2(0, off + 150), Vector2(r.size.x, 160)), Color("#8a5a35"))
+		board.draw_style_box(UI.box(Color("#835536"),D.C_WALNUT,1,8,0),Rect2(r.position+Vector2(0,off+150),Vector2(80,160)))
+		for k in 10:
+			var xx=7+k*7
+			board.draw_line(r.position+Vector2(xx,off+158),r.position+Vector2(xx+sin(k)*2,off+304),Color("#50220455"),1.5,true)
 		board.draw_rect(Rect2(r.position + Vector2(0, off + 150), Vector2(r.size.x, 160)), D.C_WALNUT, false, 3)
 		board.draw_circle(r.position + Vector2(40, off + 230), 10, D.C_THREAD if st.b[i] == 0 else D.C_POME)
 
@@ -424,11 +460,13 @@ func _draw_drums(n: int) -> void:
 		var rad = 120.0 if (n == 2 and i == 0) else (90.0 if n == 2 else 100.0)
 		var lit: bool = st.flash == i
 		board.draw_circle(c, rad + 8, D.C_WALNUT)
-		board.draw_circle(c, rad, Color("#f3d79a") if lit else Color("#e8cf9a"))
+		board.draw_circle(c,rad,Color("#e1cea2"))
 		if kind == "rhythm":
+			board.draw_texture_rect(D.tex("daf"),Rect2(c-Vector2.ONE*rad,Vector2.ONE*rad*2),false)
 			for k in 21:
 				var a = k * TAU / 21.0
 				board.draw_circle(c + Vector2(cos(a), sin(a)) * (rad + 1), 4, Color("#b58a3c"))
+			board.draw_circle(c,40,Color("#fdf1cde6"))
 			board.draw_string(D.font_head, c + Vector2(-40, 12), "دووم" if i == 0 else "تەک", HORIZONTAL_ALIGNMENT_CENTER, 80, 30, D.C_WALNUT)
 		else:
 			board.draw_colored_polygon(_stone(c, rad), Color("#c9bfae") if not lit else Color("#fff3c4"))
@@ -449,7 +487,7 @@ func _stone(c: Vector2, r: float) -> PackedVector2Array:
 const PRINT := [1, 0, 1, 1, 0, 0]
 const SOLES := [[1, 0, 1, 1, 0, 0], [0, 1, 1, 0, 1, 0], [0, 0, 1, 1, 0, 1], [1, 1, 0, 0, 1, 1]]
 func _sole_rect(i: int) -> Rect2:
-	return Rect2(B - 160 - (i % 2) * 300 - 30, 280 + (i / 2) * 180, 220, 160)
+	return Rect2(360 - (i % 2) * 300, 280 + (i / 2) * 180, 220, 160)
 func _in_soles(p: Vector2) -> void:
 	for i in 4:
 		if _sole_rect(i).has_point(p):
@@ -469,6 +507,7 @@ func _draw_sole(r: Rect2, pat: Array, col: Color) -> void:
 			board.draw_line(c - Vector2(10, 0), c + Vector2(10, 0), D.C_WALNUT, 4)
 func _draw_soles() -> void:
 	board.draw_rect(Rect2(20, 20, 600, 220), Color("#eef2f3"))
+	board.draw_texture_rect(D.tex("klash"),Rect2(48,88,130,130),false)
 	board.draw_string(D.font_body, Vector2(30, 60), "شوێنپێی سێیەم لە بەفردا:", HORIZONTAL_ALIGNMENT_LEFT, 580, 26, D.C_WALNUT)
 	_draw_sole(Rect2(200, 90, 240, 120), PRINT, Color("#dfe6e8"))
 	board.draw_line(Vector2(460, 150), Vector2(560, 150), D.C_SAGE, 3)
@@ -477,12 +516,9 @@ func _draw_soles() -> void:
 		_draw_sole(_sole_rect(i), SOLES[i], Color("#f0eadc") if st.pick != i else Color("#ffd8a8"))
 
 # ================================================================ balance (M07)
-func _sack_rect(i: int) -> Rect2:
-	var d = _tilt()
-	match int(st.side[i]):
-		1: return Rect2(B - 255 + _idx_on(i, 1) * 48, 170 + d, 100, 110)
-		2: return Rect2(35 + _idx_on(i, 2) * 48, 170 - d, 100, 110)
-	return Rect2(B - 120 - i * 120.0, 470, 100, 110)
+func _sack_rect(i:int)->Rect2:
+	# Stable hit areas stay separate even when all five weights occupy one pan.
+	return Rect2(516-i*123,472,108,128)
 func _idx_on(i: int, side: int) -> int:
 	var n = 0
 	for j in i:
@@ -510,17 +546,33 @@ func _in_balance(p: Vector2) -> void:
 				if w.x != w.y:
 					_wrong("تەرازووەکە لار دەبێتەوە: %s بەرامبەر %s." % [D.kn(w.x), D.kn(w.y)])
 			return
-func _draw_balance() -> void:
-	var d = _tilt()
-	board.draw_line(Vector2(320, 120), Vector2(320, 420), D.C_WALNUT, 10)
-	board.draw_line(Vector2(60, 120 - d), Vector2(580, 120 + d), D.C_WALNUT, 8)
-	board.draw_rect(Rect2(B - 260, 280 + d, 230, 14), Color("#c26a2e"))
-	board.draw_rect(Rect2(30, 280 - d, 230, 14), Color("#c26a2e"))
+func _draw_balance()->void:
+	var d=_tilt()
+	var mass=_weights()
+	board.draw_line(Vector2(320,108),Vector2(320,397),D.C_WALNUT,14)
+	board.draw_line(Vector2(68,121-d),Vector2(572,121+d),D.C_WALNUT,10,true)
+	board.draw_line(Vector2(240,397),Vector2(400,397),D.C_WALNUT,13)
+	UI.gem(board,Vector2(320,121),18,D.C_THREAD)
+	for side in [1,2]:
+		var x=475.0 if side==1 else 165.0
+		var y=282+(d if side==1 else -d)
+		var count=st.side.count(side)
+		var total=mass.x if side==1 else mass.y
+		for dir in [1,-1]:
+			board.draw_line(Vector2(x,y-162),Vector2(x+dir*122,y),Color("#8c6238"),3.5,true)
+		board.draw_style_box(UI.box(Color("#a16039"),D.C_WALNUT,2,10,0),Rect2(x-133,y,266,19))
+		board.draw_string(D.font_head,Vector2(x-75,y+65),D.kn(total),HORIZONTAL_ALIGNMENT_CENTER,150,34,D.NIGHT)
+		for i in 5:
+			if st.side[i]!=side:continue
+			var pos=Vector2(x+(_idx_on(i,side)-(count-1)*0.5)*49,y-24)
+			board.draw_circle(pos,23,D.SURFACE)
+			board.draw_string(D.font_head,pos-Vector2(22,-9),D.kn(st.w[i]),HORIZONTAL_ALIGNMENT_CENTER,44,26,D.HONEY)
 	for i in 5:
-		var r = _sack_rect(i)
-		board.draw_rect(r, Color("#e9dcc0"))
-		board.draw_rect(r, D.C_WALNUT, false, 3)
-		board.draw_string(D.font_head, r.position + Vector2(0, 70), D.kn(st.w[i]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 36, D.C_WALNUT)
+		var r=_sack_rect(i)
+		var side=st.side[i]
+		board.draw_style_box(UI.box(Color("#fcf8e9") if side==0 else D.SURFACE,D.C_WALNUT,1,13,0),r)
+		board.draw_string(D.font_head,r.position+Vector2(0,54),D.kn(st.w[i]),HORIZONTAL_ALIGNMENT_CENTER,r.size.x,34,D.NIGHT if side==0 else D.C_PAPER)
+		board.draw_string(D.font_body,r.position+Vector2(0,101),["بەتاڵ","ڕاست","چەپ"][side],HORIZONTAL_ALIGNMENT_CENTER,r.size.x,24,D.C_WALNUT if side==0 else D.HONEY)
 
 # ================================================================ seating (M08)
 const GUESTS := ["مامۆستا", "شوان", "منداڵ", "نانەوا"]
@@ -544,7 +596,8 @@ func _in_seating(p: Vector2) -> void:
 					_wrong("یەکێک لە مەرجەکان هێشتا جێبەجێ نەبووە.")
 			return
 func _draw_seating() -> void:
-	board.draw_circle(Vector2(320, 320), 150, Color("#a8322d"))
+	board.draw_circle(Vector2(320,320),148,D.C_WALNUT)
+	board.draw_texture_rect(D.tex("dolma"),Rect2(192,192,256,256),false)
 	board.draw_arc(Vector2(320, 320), 130, 0, TAU, 48, Color("#e0c27a"), 4)
 	board.draw_rect(Rect2(270, 0, 100, 30), Color("#ff9a2e"))
 	for i in 4:
@@ -647,7 +700,7 @@ func _draw_pegs() -> void:
 	for c in st.pegs:
 		var cc = _pc(c).get_center()
 		board.draw_line(cc + Vector2(0, 40), cc - Vector2(0, 30), D.C_WALNUT, 10)
-		board.draw_circle(cc - Vector2(0, 40), 26, D.K_RED)
+		board.draw_texture_rect_region(D.tex("wild"),Rect2(cc-Vector2(55,58),Vector2(112,115)),Rect2(610,0,348,322))
 		board.draw_circle(cc - Vector2(8, 48), 6, Color(1, 1, 1, 0.6))
 
 # ================================================================ knot (M11)
@@ -750,8 +803,8 @@ func _case_at(pos: int) -> Dictionary:
 	return D.cases[0]
 func _draw_seam() -> void:
 	var r = Rect2(120, 40, 400, 400)
-	board.draw_rect(r, Color("#8f5b33"))
-	board.draw_rect(r.grow(-30), Color("#a8322d"))
+	board.draw_style_box(UI.box(D.NIGHT,D.HONEY,3,17,0),r)
+	board.draw_texture_rect(D.tex("kilim_piece"),r.grow(-18),false)
 	# 12 knots clockwise from top-right (loose tail)
 	for k in 12:
 		var side = k / 3
@@ -788,17 +841,12 @@ func _in_oven(p: Vector2) -> void:
 	if zone:
 		st.hits += 1
 		Snd.play("coin")
-		status.text = "نانی %s ئامادەیە." % D.kn(st.hits)
+		status.text="هەنگاوی %s لە ٣" % D.kn(st.hits)
 	else:
-		_wrong("نانەکە %s." % ("هێشتا خاوە" if st.x < 0.7 else "سووتا"))
+		_wrong("هێشتا زووە." if st.x<0.7 else "ئەمجارە درەنگ بوو.")
 func _draw_oven() -> void:
-	st.x += st.dir * get_process_delta_time() * 0.6
-	if st.x > 1.0 or st.x < 0.0:
-		st.dir = -st.dir
-		st.x = clampf(st.x, 0.0, 1.0)
-	board.draw_circle(Vector2(320, 260), 220, Color("#b8613a"))
-	board.draw_circle(Vector2(320, 260), 160, Color("#3a1d12"))
-	board.draw_circle(Vector2(320, 300), 90, Color("#ff9a2e").lerp(Color("#5a2a12"), st.x))
+	var art="fishing_rod" if title_text=="ماسیگرتن" else ("loom_house" if "تەون" in title_text else ("sheepfold" if "مێگەل" in title_text else "bakery"))
+	board.draw_texture_rect(D.tex(art),Rect2(105,35,430,430),false)
 	var bar = Rect2(40, 520, 560, 40)
 	board.draw_rect(bar, Color("#efe2c9"))
 	board.draw_rect(Rect2(bar.position.x + bar.size.x * 0.62, 520, bar.size.x * 0.16, 40), D.K_SUN)
@@ -836,14 +884,11 @@ func _draw_apples() -> void:
 		if ap.gone:
 			continue
 		var c = _ac(i)
-		board.draw_circle(c, 52, D.K_RED if ap.good else Color("#9b6b3a"))
-		if not ap.good:
-			board.draw_circle(c + Vector2(14, 10), 14, Color("#4a3320"))
-		board.draw_line(c - Vector2(0, 50), c - Vector2(-6, 70), D.C_WALNUT, 5)
-		board.draw_circle(c - Vector2(16, 18), 10, Color(1, 1, 1, 0.45))
+		board.draw_texture_rect(D.tex("apple"),Rect2(c-Vector2(62,62),Vector2(124,124)),false,Color.WHITE if ap.good else Color(0.49,0.45,0.37))
+		if not ap.good:board.draw_circle(c+Vector2(16,10),14,Color("#452311"))
 
-# ================================================================ draw dispatch
 func _draw_board() -> void:
+	board.draw_style_box(UI.box(Color("#f1e7d2"),D.HONEY,2,15,0),Rect2(-6,-6,652,652))
 	match kind:
 		"spouts": _draw_spouts()
 		"columns": _draw_columns()

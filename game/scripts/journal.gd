@@ -19,22 +19,26 @@ func _ready() -> void:
 	UI.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
 	var bg = ColorRect.new()
-	bg.color = Color("#efe6d3")
-	UI.full(bg)
+	bg.color=D.NIGHT
+	bg.position=Vector2(-720,-640)
+	bg.size=Vector2(2160,2560)
+	bg.mouse_filter=Control.MOUSE_FILTER_STOP
 	add_child(bg)
-	var head = UI.label("دەفتەری ڕەچەڵەک", 40, D.C_POME, true)
+	var head = UI.label("دەفتەری ڕەچەڵەک", 38, D.HONEY, true)
 	head.position = Vector2(30, 30)
 	head.size = Vector2(660, 60)
 	add_child(head)
-	var tabs = UI.hbox(8)
+	var tabs = UI.hbox(6)
 	tabs.position = Vector2(20, 100)
 	tabs.size = Vector2(680, 80)
 	add_child(tabs)
-	for spec in [["front", "دۆزینەوەکان"], ["back", "پشتی دەفتەر"], ["cases", "دۆسیەکان"], ["stories", "چیرۆکەکان"], ["people", "خەڵک"]]:
+	for spec in [["front", "یادداشت"], ["back", "گرێکان"], ["cases", "دۆسیە"], ["stories", "چیرۆک"], ["people", "خەڵک"]]:
 		var id: String = spec[0]
 		var b = UI.button(spec[1], func():
 			tab = id
 			_build(), false, 22)
+		b.set_meta("tab",id)
+		b.add_theme_font_size_override("font_size",22)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		tabs.add_child(b)
 	var close = UI.button("داخستن", func(): queue_free(), true, 28)
@@ -53,6 +57,7 @@ func _process(delta: float) -> void:
 		content.queue_redraw()
 
 func _build() -> void:
+	for b in get_child(2).get_children():UI.skin(b,b.get_meta("tab")==tab,true)
 	if content:
 		content.queue_free()
 	Snd.play("page")
@@ -63,23 +68,28 @@ func _build() -> void:
 		content.draw.connect(_draw_back)
 		add_child(content)
 		var ref = UI.vbox(4)
-		ref.position = Vector2(0, 600)
-		ref.size = Vector2(560, 330)
-		content.add_child(ref)
+		var scr=ScrollContainer.new()
+		scr.position=Vector2(0,596)
+		scr.size=Vector2(560,340)
+		scr.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+		content.add_child(scr)
+		ref.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		scr.add_child(ref)
 		var solved = 0
 		var lines = []
 		for c in D.cases:
 			if G.case_state(c.id) == "solved":
 				solved += 1
-				lines.append("گرێی %s: %s ← %s" % [D.kn(c.seam[0]), D.motif[c.seam[1]], D.move[c.seam[2]]])
-		ref.add_child(UI.label("ڕێنمای دوورینەوە (%s/١٢)" % D.kn(solved), 26, D.C_POME, true))
-		var l = UI.label("\n".join(lines) if lines.size() > 0 else "هێشتا هیچ گرێیەک نەدۆزراوەتەوە.", 22)
-		l.custom_minimum_size = Vector2(560, 0)
+				lines.append("گرێی %s: %s • %s" % [D.kn(c.seam[0]), D.motif[c.seam[1]], D.move[c.seam[2]]])
+		ref.add_child(UI.label("ڕێنمای دوورینەوە (%s/١٢)" % D.kn(solved), 26, D.HONEY, true))
+		var l = UI.label("\n".join(lines) if lines.size() > 0 else "هێشتا هیچ گرێیەک نەدۆزراوەتەوە.", 22,D.C_PAPER)
+		l.custom_minimum_size = Vector2(530, 0)
 		ref.add_child(l)
 		return
 	var sc = ScrollContainer.new()
 	sc.position = Vector2(30, 200)
 	sc.size = Vector2(660, 950)
+	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(sc)
 	content = sc
 	var list = UI.vbox(12)
@@ -88,12 +98,13 @@ func _build() -> void:
 	match tab:
 		"front":
 			var kinds = {"evidence": "بەڵگە", "case": "دۆسیە", "seam": "گرێ", "story": "چیرۆک", "sketch": "وێنە", "place": "شوێن", "route": "ڕێگا", "contact": "ناسیاو", "journey": "گەشت"}
+			if G.s.notes.is_empty() and G.s.journal.is_empty():list.add_child(_entry("یەکەم پەڕە","گرێیەک بکەرەوە یان شوێنێک بدۆزەوە. یادداشتەکانت لێرە کۆدەبنەوە.",D.C_POME))
 			for n in G.s.notes:
 				list.add_child(_entry("یادداشتی ماڵ", n.t, D.C_SAGE))
 			for j in G.s.journal:
 				list.add_child(_entry(kinds.get(j.k, "") + (" • " + D.V[j.v].name if j.v != "" and D.V.has(j.v) else ""), j.t, D.C_THREAD if j.k in ["seam", "evidence"] else D.C_WALNUT))
 			if G.s.journal.is_empty() and G.s.notes.is_empty():
-				list.add_child(UI.label("دەفتەرەکەت هێشتا بەتاڵە.", 26))
+				list.add_child(UI.label("دەفتەرەکەت هێشتا بەتاڵە.",26,D.C_PAPER))
 		"cases":
 			var stn = {"unseen": "نەبینراو", "heard": "بیستراو", "investigating": "لە لێکۆڵینەوەدا", "solved": "چارەسەرکراو"}
 			for c in D.cases:
@@ -113,13 +124,13 @@ func _build() -> void:
 				if G.s.journeys.has(j.id):
 					list.add_child(_entry("گەشت: " + j.title, j.quote, D.C_POME))
 			if list.get_child_count() == 0:
-				list.add_child(UI.label("هێشتا هیچ چیرۆکێکت نەبیستووە.", 26))
+				list.add_child(UI.label("هێشتا هیچ چیرۆکێکت نەبیستووە.",26,D.C_PAPER))
 		"people":
 			for r in D.residents:
 				if G.fact("met_" + r.id):
 					list.add_child(_entry("%s — %s" % [r.name, D.V[r.v].name], "%s • متمانە %s/٥" % [r.role, D.kn(G.trust(r.id))], D.C_WALNUT))
 			if list.get_child_count() == 0:
-				list.add_child(UI.label("هێشتا کەست نەناسیوە.", 26))
+				list.add_child(UI.label("هێشتا کەست نەناسیوە.",26,D.C_PAPER))
 
 func _entry(head: String, body: String, col: Color) -> Control:
 	var p = PanelContainer.new()

@@ -18,8 +18,11 @@ func run(m) -> void:
 	main.screen._update_preview()
 	await _snap("03_newgame")
 	main.start_new("ڕاستگۆ", "girl")
+	G.s.seed=8
+	G.s.minutes=540
 	await _wait(0.6)
 	main._close_dialog_for_test()
+	await _wait(0.48)
 	await _snap("04_home")
 	main._opening()
 	await _wait(0.6)
@@ -31,6 +34,15 @@ func run(m) -> void:
 	await _snap("06_dialogue_player")
 	main._close_dialog_for_test()
 	G.s.minutes = 10 * 60
+	G.set_fact("opening_done")
+	G.set_fact("left_home")
+	G.give("brass_key")
+	G.give("kilim")
+	G.give("bread",2)
+	G.give("waterskin")
+	G.give("journal")
+	G.s.coins=12
+	G.refill()
 	main.go_zone({"kind": "village", "id": "V01", "sub": ""})
 	await _wait(3.2)
 	await _snap("07_village_V01")
@@ -59,6 +71,8 @@ func run(m) -> void:
 	await _wait(3.3)
 	main.open_atlas()
 	await _wait(0.5)
+	var a=main.overlay_layer.get_child(-1)
+	a._tap(a.P(Vector2(D.V.V06.x,D.V.V06.y)))
 	await _snap("13_atlas")
 	main._close_overlays_for_test()
 	for c in D.cases.slice(0, 7):
@@ -72,7 +86,13 @@ func run(m) -> void:
 	main._close_overlays_for_test()
 	var i := 15
 	for k in ["spouts", "herd", "rhythm", "reflect", "knot", "seam"]:
-		main.open_puzzle(k, D.CASE.M01.title, "نموونە", func(): pass)
+		var name2="بنی خورجی"
+		var hint2="بە ڕیزی گرێکانی دەفتەرەکەت دوورینەکان بکەرەوە."
+		for test_case in D.cases:
+			if test_case.puzzle==k:
+				name2=test_case.title
+				hint2=test_case.intro[0]
+		main.open_puzzle(k,name2,hint2,func():pass)
 		await _wait(0.5)
 		await _snap("%d_puzzle_%s" % [i, k])
 		main._close_overlays_for_test()
@@ -85,9 +105,22 @@ func run(m) -> void:
 	await _wait(0.4)
 	await _snap("22_bag")
 	main._close_overlays_for_test()
+	for nm in ["open_craft","open_menu","open_nearby","open_settings"]:
+		main.call(nm)
+		await _wait(0.61)
+		await _snap("24_"+nm)
+		main._close_overlays_for_test()
+		await _wait(0.25)
+	main.camp.letters()
+	await _wait(0.6)
+	await _snap("25_rain")
+	main._close_overlays_for_test()
+	await _wait(0.3)
 	main._credits()
 	await _wait(9.5)
 	await _snap("23_credits")
+	Snd.stop_all()
+	await _wait(0.38)
 	get_tree().quit()
 
 func _wait(s: float) -> void:

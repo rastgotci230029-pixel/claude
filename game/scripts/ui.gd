@@ -53,6 +53,8 @@ static func box(bg: Color, border: Color, bw := 2, radius := 16, pad := 14) -> S
 static func label(text: String, size := 30, color := D.C_INK, head := false) -> Label:
 	var l = Label.new()
 	l.text = text
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_constant_override("line_spacing", 3)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text_direction = Control.TEXT_DIRECTION_RTL
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -66,12 +68,11 @@ static func button(text: String, cb: Callable, primary := false, size := 30) -> 
 	var b = Button.new()
 	b.text = text
 	b.text_direction = Control.TEXT_DIRECTION_RTL
-	b.custom_minimum_size = Vector2(0, 88)
+	b.custom_minimum_size = Vector2(0, 84)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_theme_font_size_override("font_size", int(size * G.settings.text_scale))
-	if primary:
-		b.add_theme_stylebox_override("normal", box(D.C_THREAD, D.C_INK, 2, 18))
-		b.add_theme_stylebox_override("hover", box(Color("#ff8a24"), D.C_INK, 2, 18))
+	skin(b,primary)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func():
 		Snd.play("tap")
 		cb.call())
@@ -85,8 +86,7 @@ static func vbox(sep := 14) -> VBoxContainer:
 static func hbox(sep := 12) -> HBoxContainer:
 	var h = HBoxContainer.new()
 	h.add_theme_constant_override("separation", sep)
-	# right-to-left reading order without mirroring absolute positions
-	h.child_entered_tree.connect(func(n): h.move_child.call_deferred(n, 0))
+	h.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	return h
 
 static func icon(key: String, sz := 72) -> TextureRect:
@@ -138,20 +138,75 @@ static func draw_pole_flag(ci: CanvasItem, base: Vector2, hgt: float, t: float) 
 
 ## Player marker: raised orange knot with ivory edge and stitched tail.
 static func draw_knot(ci: CanvasItem, p: Vector2, dir: Vector2, bob := 0.0, scale := 1.0) -> void:
-	var s = scale
-	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	ci.draw_circle(p + Vector2(0, 6 * s), 18 * s, Color(0, 0, 0, 0.22))
-	var c = p - Vector2(0, 10 * s + bob)
-	var tail = c - dir.normalized() * 30 * s
-	for i in 4:
-		var a = c.lerp(tail, i / 4.0)
-		var b = c.lerp(tail, (i + 0.6) / 4.0)
-		ci.draw_line(a, b, D.C_THREAD, 4 * s)
-	ci.draw_circle(c, 19 * s, D.C_INK)
-	ci.draw_circle(c, 17 * s, D.C_PAPER)
-	ci.draw_circle(c, 13 * s, D.C_THREAD)
-	ci.draw_arc(c, 8 * s, 0.3, 4.6, 12, Color("#ffb066"), 3 * s)
-	ci.draw_arc(c + dir.normalized() * 3 * s, 5 * s, 3.4, 7.6, 10, Color("#c25400"), 2.5 * s)
+	var y = p - Vector2(0,6 * scale+bob)
+	var f = dir.normalized()
+	var ss = scale
+	for i in 3:
+		ci.draw_circle(p, (25-i*4)*ss, Color(0.05,0.09,0.09,0.15))
+	ci.draw_arc(y,22*ss,0,TAU,40,Color("#fce5ad"),1.75*ss,true)
+	ci.draw_circle(y,17*ss,D.NIGHT)
+	var poly = PackedVector2Array()
+	for i in 5:
+		poly.append(y+Vector2.from_angle(PI*i/2.0)*(15.0*ss))
+	ci.draw_colored_polygon(poly,D.C_THREAD)
+	ci.draw_polyline(poly,Color("#ffdd95"),2.2*ss,true)
+	ci.draw_circle(y,4.5*ss,D.C_PAPER)
+	ci.draw_colored_polygon(PackedVector2Array([y+f.rotated(-0.21)*25*ss,y+f*34*ss,y+f.rotated(0.21)*25*ss]),Color("#ffdb99"))
+
+static func skin(b:Button,primary:bool=false,dark:bool=false) -> void:
+	var bg = Color("#f9f4e9") if not dark else Color("#112d32ec")
+	var border = Color("#d5c7ad") if not dark else Color("#547373")
+	var ink = D.NIGHT if not dark else D.C_PAPER
+	if primary:
+		bg = Color("#f69a44")
+		border = Color("#ffb965")
+		ink = Color("#1e1e16")
+		b.add_theme_font_override("font",D.font_head)
+	else:
+		b.add_theme_font_override("font",D.font_body)
+	for state in ["font_color","font_pressed_color","font_hover_color","font_focus_color","font_hover_pressed_color"]:
+		b.add_theme_color_override(state,ink)
+	b.add_theme_color_override("font_disabled_color",Color("#839491") if dark else Color("#726958"))
+	b.add_theme_stylebox_override("normal",box(bg,border,1,17,10))
+	b.add_theme_stylebox_override("hover",box(bg.lightened(0.055),D.HONEY,2,17,10))
+	b.add_theme_stylebox_override("pressed",box(bg.darkened(0.11),D.HONEY,2,17,10))
+	b.add_theme_stylebox_override("disabled",box(Color("#142d32") if dark else Color("#e5ddcf"),border,1,17,10))
+	b.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+
+static func fade_tex(up:bool=false) -> GradientTexture2D:
+	var gr=Gradient.new()
+	gr.colors=PackedColorArray([Color(0.015,0.065,0.083,0.99),Color(0.01,0.05,0.075,0.0)])
+	var tx=GradientTexture2D.new()
+	tx.width=8
+	tx.height=180
+	tx.gradient=gr
+	tx.fill_from=Vector2(0,1 if up else 0)
+	tx.fill_to=Vector2(0,0 if up else 1)
+	return tx
+
+static func glow_tex() -> GradientTexture2D:
+	var gr=Gradient.new()
+	gr.offsets=PackedFloat32Array([0.0,0.44,1.0])
+	gr.colors=PackedColorArray([Color.WHITE,Color(1,1,1,0.30),Color(1,1,1,0)])
+	var tx=GradientTexture2D.new()
+	tx.width=128
+	tx.height=128
+	tx.gradient=gr
+	tx.fill=GradientTexture2D.FILL_RADIAL
+	tx.fill_from=Vector2(0.5,0.5)
+	tx.fill_to=Vector2(1,0.5)
+	return tx
+
+static func gem(ci:CanvasItem,p:Vector2,r:float,col:Color,edge:Color=D.HONEY) -> void:
+	var q=PackedVector2Array([p+Vector2(0,-r),p+Vector2(r,0),p+Vector2(0,r),p-Vector2(r,0),p+Vector2(0,-r)])
+	ci.draw_colored_polygon(q,col)
+	ci.draw_polyline(q,edge,1.65,true)
+
+static func linework(ci:CanvasItem,p:Vector2,half:float) -> void:
+	for side in [-1,1]:
+		ci.draw_line(p+Vector2(16*side,0),p+Vector2(half*side,0),Color(D.HONEY,0.7),1.25,true)
+		gem(ci,p+Vector2(half*side,0),3,D.HONEY)
+	gem(ci,p,8,Color("#df7126"))
 
 static func draw_klash_print(ci: CanvasItem, p: Vector2, a: float, alpha: float) -> void:
 	var col = Color(0.35, 0.23, 0.15, 0.35 * alpha)
@@ -164,9 +219,8 @@ static func draw_klash_print(ci: CanvasItem, p: Vector2, a: float, alpha: float)
 
 ## Speech mark used near residents (a woven speech bubble).
 static func draw_speech_mark(ci: CanvasItem, p: Vector2, t: float) -> void:
-	var c = p + Vector2(0, -sin(t * 2.0) * 3.0)
-	ci.draw_circle(c, 17, D.C_INK)
-	ci.draw_circle(c, 15, D.C_PAPER)
-	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 12), c + Vector2(4, 12), c + Vector2(-8, 24)]), D.C_INK)
+	var c = p - Vector2(0, sin(t * 2.0) * 2.0)
+	ci.draw_circle(c,23,Color("#092628da"))
+	ci.draw_arc(c,23,0,TAU,32,Color("#ddb986"),1.6,true)
 	for i in 3:
-		ci.draw_circle(c + Vector2(-7 + i * 7, 0), 2.6, D.C_THREAD)
+		ci.draw_circle(c + Vector2(-9+i*9,0),2.7,D.HONEY)

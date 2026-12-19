@@ -77,6 +77,8 @@ func run(m) -> void:
 					errs += 1
 		if ex != 2:
 			print("  trail exits ", r.id, " = ", ex)
+			errs += 1
+	print("Trail checks ", D.routes.size())
 	# reachability in villages
 	for v in D.villages:
 		main.go_zone({"kind": "village", "id": v.id, "sub": ""})

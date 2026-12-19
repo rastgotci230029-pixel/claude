@@ -16,7 +16,9 @@ var slot = 0
 var paused_count = 0
 var _accum = 0.0
 var _autosave_t = 0.0
-var settings = {"difficulty": "journey", "text_scale": 1.0, "sound": true, "vibrate": true, "reduced_motion": false}
+var playing = false
+var rescues=0
+var settings = {"music":true,"guide":true,"difficulty": "journey", "text_scale": 1.0, "sound": true, "vibrate": true, "reduced_motion": false}
 
 func _ready() -> void:
 	_load_settings()
@@ -24,7 +26,14 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- lifecycle
 func new_game(name: String, gender: String) -> void:
+	if has_save():
+		archive_save()
+	playing=true
+	paused_count=0
+	_accum=0.0
+	_autosave_t=0.0
 	s = {
+		"store":{}, "memories":[], "garden":{}, "echoes":{}, "crafted":{}, "tracking":"",
 		"schema": SCHEMA, "name": name, "gender": gender,
 		"zone": {"kind": "interior", "id": "V01", "sub": "home"},
 		"pos": [3, 4], "last_safe": {"v": "V01", "sub": "home", "pos": [3, 4]},
@@ -37,6 +46,27 @@ func new_game(name: String, gender: String) -> void:
 		"upgrades": {}, "equipped": {}, "letters": [], "seed": randi() % 100000,
 	}
 	save_game()
+
+func archive_save()->void:
+	for suffix in ["",".bak"]:
+		var raw=FileAccess.get_file_as_string(_path(0)+suffix) if FileAccess.file_exists(_path(0)+suffix) else ""
+		var value=JSON.parse_string(raw) if raw!="" else null
+		if typeof(value)==TYPE_DICTIONARY and value.has("name"):
+			var file=FileAccess.open(_path(1),FileAccess.WRITE)
+			if file:
+				file.store_string(raw)
+				file.close()
+			return
+
+func switch_slot()->bool:
+	if not FileAccess.file_exists(_path(1)):return false
+	var val=JSON.parse_string(FileAccess.get_file_as_string(_path(1)))
+	if typeof(val)!=TYPE_DICTIONARY or not val.has("name"):return false
+	save_game()
+	archive_save()
+	s=_migrate(val)
+	save_game()
+	return true
 
 func has_save(sl: int = -1) -> bool:
 	if sl < 0:
@@ -73,6 +103,8 @@ func load_game(sl: int = -1) -> bool:
 			var d = JSON.parse_string(FileAccess.get_file_as_string(p))
 			if typeof(d) == TYPE_DICTIONARY and int(d.get("schema", 0)) <= SCHEMA and d.has("name"):
 				s = _migrate(d)
+				playing=true
+				paused_count=0
 				return true
 	return false
 
@@ -81,6 +113,10 @@ func _migrate(d: Dictionary) -> Dictionary:
 	for k in ["letters", "upgrades", "equipped", "suppers", "seen_villages"]:
 		if not d.has(k):
 			d[k] = {} if k != "letters" else []
+	for k in ["store","garden","echoes","crafted"]:
+		if not d.has(k):d[k]={}
+	if not d.has("memories"):d.memories=[]
+	if not d.has("tracking"):d.tracking=""
 	return d
 
 func _load_settings() -> void:
@@ -105,19 +141,19 @@ func unpause() -> void:
 	paused_count = max(0, paused_count - 1)
 
 func _process(delta: float) -> void:
-	if s.is_empty() or paused_count > 0:
+	if not playing or s.is_empty() or paused_count > 0:
 		return
+	_autosave_t += delta
+	if _autosave_t > 35.0:
+		_autosave_t=0.0
+		save_game()
 	if s.zone.kind == "trail":
-		return  # trail time advances by walked distance
+		return
 	_accum += delta * MIN_PER_SEC
 	if _accum >= 1.0:
 		var m = int(_accum)
 		_accum -= m
 		advance(m, false)
-	_autosave_t += delta
-	if _autosave_t > 45.0:
-		_autosave_t = 0.0
-		save_game()
 
 func day() -> int:
 	return int(s.minutes / 1440) + 1
@@ -177,13 +213,14 @@ func advance(m: int, exposed := false, cold := false, sleeping := false) -> void
 		var rest_loss = 3.0
 		if exposed:
 			rest_loss += 1.0 if has("walking_staff") else 2.0
+			if fact("rose")=="bridge":rest_loss-=0.75
 			if has("klash"):
 				rest_loss -= 0.5
 		n.rest -= rest_loss * h * mult
 		if season() == "هاوین" and exposed:
 			n.water -= 2.0 * h * mult
 	if cold or weather() == "snow":
-		n.warmth -= (2.0 if has("cloak") else 8.0) * h * mult
+		n.warmth -= (2.0 if has("cloak") else (4.0 if has("wool_socks") or has("blanket") else 8.0)) * h * mult
 	elif s.zone.kind == "interior":
 		n.warmth += 20.0 * h
 	else:
@@ -205,6 +242,7 @@ func _rescue(_k: String) -> void:
 	if _rescuing:
 		return
 	_rescuing = true
+	rescues+=1
 	for k in s.needs:
 		s.needs[k] = max(s.needs[k], 35.0)
 	var lost = 0
@@ -253,6 +291,7 @@ func max_slots() -> int:
 	return 24 if s.upgrades.has("pocket") else MAX_SLOTS
 
 func can_take(k: String, n := 1) -> bool:
+	if n<1 or not D.items.has(k):return false
 	if D.is_protected(k):
 		return true
 	var stack = false
@@ -284,6 +323,7 @@ func give(k: String, n := 1, uid := "") -> bool:
 	return true
 
 func take(k: String, n := 1) -> bool:
+	if n<1:return false
 	if count(k) < n:
 		return false
 	for it in s.bag:
@@ -292,6 +332,7 @@ func take(k: String, n := 1) -> bool:
 			it.n -= t
 			n -= t
 	s.bag = s.bag.filter(func(it): return it.n > 0)
+	if k in ["clay_jug","waterskin"]:s.water=mini(s.water,water_cap())
 	changed.emit()
 	return true
 
@@ -316,7 +357,7 @@ func water_cap() -> int:
 	return (4 if has("waterskin") else 0) + (3 if has("clay_jug") else 0)
 
 func refill() -> void:
-	s.water = water_cap()
+	s.water = min(water_cap(),max(0,(capacity()-carry_g()+s.water*250)/250))
 	s.needs.water = min(100.0, s.needs.water + 25.0)
 	changed.emit()
 
@@ -400,3 +441,13 @@ func player_portrait() -> String:
 
 func can_open_satchel() -> bool:
 	return solved_count() >= 12
+
+
+func capacity()->int:
+	return 18000 if s.upgrades.has("pocket") else MAX_KG
+
+func guarded(k:String)->bool:
+	if D.is_protected(k) or k=="waterskin":return true
+	for c in D.cases:
+		if k==c.key and case_state(c.id)!="solved" and s.picked.has("key_"+c.id):return true
+	return false

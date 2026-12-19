@@ -18,25 +18,35 @@ var emblem: Control
 var active = false
 var _typing = 0.0
 var _full = ""
+var saved_pk=""
+var sc:ScrollContainer
+var night=UI.fade_tex(true)
 
 func _ready() -> void:
 	UI.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
 	visible = false
 	var dim = ColorRect.new()
-	dim.color = Color(0.07, 0.06, 0.05, 0.35)
-	UI.full(dim)
+	dim.color=Color("#01141780")
+	dim.position=Vector2(-700,-550)
+	dim.size=Vector2(2200,2400)
 	dim.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(dim)
 	portrait = TextureRect.new()
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	portrait.anchor_left = 0.12
-	portrait.anchor_right = 0.88
-	portrait.anchor_top = 0.08
-	portrait.anchor_bottom = 0.58
+	portrait.anchor_left=-0.28
+	portrait.anchor_right=1.28
+	portrait.anchor_top=0.091
+	portrait.anchor_bottom=0.98
 	portrait.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(portrait)
+	var shading=TextureRect.new()
+	shading.position=Vector2(-360,605)
+	shading.size=Vector2(1440,686)
+	shading.texture=night
+	shading.mouse_filter=MOUSE_FILTER_IGNORE
+	add_child(shading)
 	emblem = Control.new()
 	emblem.anchor_left = 0.5
 	emblem.anchor_right = 0.5
@@ -54,21 +64,34 @@ func _ready() -> void:
 	panel.offset_right = -18
 	panel.offset_bottom = -24
 	panel.grow_vertical = GROW_DIRECTION_BEGIN
-	panel.add_theme_stylebox_override("panel", UI.box(D.C_PAPER, D.C_WALNUT, 3, 26, 22))
+	panel.add_theme_stylebox_override("panel", UI.box(Color("#0a2025f9"),Color("#b59664"),1,25,28))
 	add_child(panel)
-	box = UI.vbox(12)
-	panel.add_child(box)
-	name_lbl = UI.label("", 30, D.C_POME, true)
+	sc=ScrollContainer.new()
+	sc.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(sc)
+	box=UI.vbox(17)
+	box.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	sc.add_child(box)
+	box.minimum_size_changed.connect(_reflow)
+	name_lbl = UI.label("", 34, D.HONEY, true)
 	box.add_child(name_lbl)
-	text_lbl = UI.label("", 32)
-	text_lbl.custom_minimum_size = Vector2(620, 0)
+	text_lbl = UI.label("", 31,D.C_PAPER)
+	text_lbl.custom_minimum_size = Vector2(575, 0)
 	box.add_child(text_lbl)
 	choices_box = UI.vbox(10)
 	box.add_child(choices_box)
-	next_btn = UI.button("بەردەوام ‹", _advance, true)
+	next_btn = UI.button("بەردەوامبوون", _advance, true,28)
 	box.add_child(next_btn)
 
 ## lines: Array of {s: speaker, p: portrait key or "", t: text} or {choices: [[label, Callable, spoken?]]}
+func _reflow()->void:
+	if is_instance_valid(sc):
+		sc.custom_minimum_size.y=clampf(box.get_combined_minimum_size().y+6,195,1080)
+
+func _gui_input(ev:InputEvent)->void:
+	if active and next_btn.visible and ev is InputEventMouseButton and ev.pressed and ev.button_index==MOUSE_BUTTON_LEFT and ev.position.y<panel.position.y:
+		_advance()
+
 func run(lines: Array, done := Callable()) -> void:
 	queue = lines.duplicate()
 	on_done = done
@@ -88,6 +111,8 @@ func _clear_portrait() -> void:
 	emblem.visible = false
 
 func _show_next() -> void:
+	sc.scroll_vertical=0
+	saved_pk=""
 	for c in choices_box.get_children():
 		c.queue_free()
 	_clear_portrait()
@@ -113,9 +138,13 @@ func _show_next() -> void:
 	var pk: String = ln.get("p", "")
 	if pk != "" and D.tex(pk) != null:
 		portrait.texture = D.tex(pk)
-		portrait.visible = true
+		saved_pk=pk
+		portrait.visible=true
+		if not G.settings.reduced_motion:
+			portrait.modulate.a=0.4
+			create_tween().tween_property(portrait,"modulate:a",1.0,0.23)
 	elif sp != "" and ln.get("emblem", false):
-		emblem.visible = true
+		emblem.visible = false
 		emblem.queue_redraw()
 	Snd.play("page", 1.2)
 
@@ -138,6 +167,7 @@ func _show_choices(ln: Dictionary) -> void:
 			else:
 				cb.call()
 				_show_next(), false, 28)
+		UI.skin(b,false,true)
 		choices_box.add_child(b)
 
 var _pending_cb: Callable
@@ -164,6 +194,7 @@ func _process(delta: float) -> void:
 		text_lbl.visible_ratio = min(1.0, _typing / n)
 
 func _close() -> void:
+	saved_pk=""
 	_clear_portrait()
 	if active:
 		active = false
@@ -177,6 +208,8 @@ func _close() -> void:
 
 ## Cancel immediately (scene change, app hidden): clears portrait synchronously.
 func cancel() -> void:
+	saved_pk=""
+	on_done=Callable()
 	queue.clear()
 	_pending_cb = Callable()
 	_clear_portrait()
@@ -188,8 +221,9 @@ func cancel() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		_clear_portrait()
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and active and next_btn.visible and name_lbl.text != "":
-		pass
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and active and next_btn.visible and saved_pk!="":
+		portrait.texture=D.tex(saved_pk)
+		portrait.visible=true
 
 ## Text-only speakers (no illustration exists) get a woven emblem, never a fake face.
 func _draw_emblem() -> void:

@@ -20,9 +20,12 @@ var overlay_layer: Control
 var toast_box: VBoxContainer
 var weather_fx: Control
 var _after_dialog: Array = []
+var camp=preload("res://scripts/camp.gd").new()
 
 func _ready() -> void:
 	get_tree().root.theme = UI.build_theme()
+	camp.main=self
+	add_child(camp)
 	ui = CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
@@ -31,9 +34,21 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UI.theme
 	ui.add_child(root)
+	_center()
+	get_viewport().size_changed.connect(_center)
 	G.toast.connect(toast)
 	G.note_added.connect(_on_note)
 	show_title()
+	if not OS.has_feature("editor"):
+		return
+	if "--film" in OS.get_cmdline_user_args():
+		var clip=load("res://tools/film.gd").new()
+		add_child(clip)
+		clip.run(self)
+	if "--journey-test" in OS.get_cmdline_user_args():
+		var suite=load("res://tools/journey.gd").new()
+		add_child(suite)
+		suite.run(self)
 	if "--shots" in OS.get_cmdline_user_args():
 		var sh = load("res://tools/shots.gd").new()
 		add_child(sh)
@@ -48,12 +63,17 @@ func _ready() -> void:
 		sm.run(self)
 
 # ================================================================ screens
+func _center()->void:
+	root.position=((get_viewport().get_visible_rect().size-Vector2(720,1280))/2.0).round()
+
 func _clear_screen() -> void:
 	if screen and is_instance_valid(screen):
 		screen.queue_free()
 	screen = null
 
 func show_title() -> void:
+	G.playing=false
+	_after_dialog.clear()
 	_teardown_world()
 	_clear_screen()
 	var tt = Title.new()
@@ -62,6 +82,9 @@ func show_title() -> void:
 	root.add_child(tt)
 
 func _teardown_world() -> void:
+	if is_instance_valid(toast_box):
+		toast_box.queue_free()
+		toast_box=null
 	if world:
 		world.queue_free()
 		world = null
@@ -113,7 +136,7 @@ func start_world() -> void:
 	root.add_child(dlg)
 	dlg.finished.connect(_drain_after)
 	toast_box = UI.vbox(8)
-	toast_box.position = Vector2(40, 190)
+	toast_box.position = Vector2(40, 247)
 	toast_box.size = Vector2(640, 10)
 	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(toast_box)
@@ -122,11 +145,12 @@ func start_world() -> void:
 	Snd.ambience(true)
 	if not G.fact("intro_seen"):
 		G.set_fact("intro_seen")
-		after(func(): say([N("ژوورەکەت بێدەنگە. چوارگۆشەیەکی ڕووناکی خۆر لەسەر زەوییە، لە شوێنی ناوەڕاستی بەڕەکە. لە پەنجەرەکە بدە.")]))
+		after(func(): say([N("هەموو بەیانییەک خۆر لە پەنجەرەکەوە دەکەوێتە سەر ئەستێرەی ناوەڕاستی بەڕەکە. ئەمڕۆ تیشکەکە کەوتووەتە سەر تەختەی ڕووت.")]))
 
 func _process(_d: float) -> void:
 	if world and tint:
 		_update_tint()
+		if toast_box:toast_box.visible=not dlg.active and (overlay_layer.get_child_count()==0 or overlay_layer.get_child(-1).has_meta("close"))
 
 func _update_tint() -> void:
 	var dl = G.daylight()
@@ -173,7 +197,9 @@ func R(rid: String, t: String) -> Dictionary:
 	return {"s": r.name, "p": p if p != null else "", "t": t, "emblem": p == null}
 
 func SP(name: String, t: String) -> Dictionary:
-	return {"s": name, "p": "", "t": t, "emblem": true}
+	for r in D.residents:
+		if r.name==name and r.portrait!=null:return R(r.id,t)
+	return {"s": name, "p": "", "t": t, "emblem": false}
 
 func choice(prompt: String, opts: Array) -> Dictionary:
 	return {"choices": opts, "prompt": prompt}
@@ -181,8 +207,12 @@ func choice(prompt: String, opts: Array) -> Dictionary:
 func toast(t: String) -> void:
 	if not toast_box:
 		return
+	for old in toast_box.get_children():
+		if old.get_meta("msg","")==t:return
+	if toast_box.get_child_count()>=2:toast_box.get_child(0).queue_free()
 	var p = PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UI.box(Color(0.07, 0.06, 0.05, 0.82), D.C_THREAD, 2, 18, 10))
+	p.set_meta("msg",t)
+	p.add_theme_stylebox_override("panel", UI.box(Color("#0c2229f9"), D.HONEY, 1, 14, 11))
 	var l = UI.label(t, 26, D.C_PAPER)
 	l.custom_minimum_size = Vector2(600, 0)
 	p.add_child(l)
@@ -195,46 +225,91 @@ func toast(t: String) -> void:
 
 func _on_note(t: String) -> void:
 	Snd.play("page")
-	after(func(): sheet("نامەیەک لە ماڵەوە", t, [["باشە", func(): pass]]))
+	toast("نامەیەکت لە ماڵەوە بۆ هاتووە. دەفتەرەکەت بکەرەوە.")
+	
 
 ## Generic modal sheet: buttons = [[label, callable], ...]
-func sheet(title: String, body: String, buttons: Array, extra: Control = null) -> Control:
-	var m = Control.new()
+func sheet(title:String,body:String,buttons:Array,extra:Control=null)->Control:
+	var m=Control.new()
 	UI.full(m)
-	m.mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim = ColorRect.new()
-	dim.color = Color(0.07, 0.06, 0.05, 0.5)
-	UI.full(dim)
+	m.mouse_filter=Control.MOUSE_FILTER_STOP
+	var dim=ColorRect.new()
+	dim.color=Color("#011214af")
+	dim.position=Vector2(-600,-510)
+	dim.size=Vector2(1920,2300)
 	m.add_child(dim)
-	var p = PanelContainer.new()
-	p.position = Vector2(30, 0)
-	p.custom_minimum_size = Vector2(660, 0)
-	p.add_theme_stylebox_override("panel", UI.box(D.C_PAPER, D.C_WALNUT, 3, 26, 24))
+	var p=PanelContainer.new()
+	p.position=Vector2(22,66)
+	p.custom_minimum_size=Vector2(676,0)
+	p.add_theme_stylebox_override("panel",UI.box(Color("#f6efdf"),Color("#debc86"),1,24,21))
 	m.add_child(p)
-	var v = UI.vbox(14)
-	p.add_child(v)
-	v.add_child(UI.label(title, 36, D.C_POME, true))
-	if body != "":
-		var b = UI.label(body, 28)
-		b.custom_minimum_size = Vector2(600, 0)
-		v.add_child(b)
-	if extra:
-		v.add_child(extra)
-	for bt in buttons:
-		var cb: Callable = bt[1]
-		var btn = UI.button(bt[0], func():
-			m.queue_free()
+	var scroll=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus=true
+	p.add_child(scroll)
+	var v=UI.vbox(13)
+	v.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(v)
+	v.add_child(UI.label(title,36,D.C_POME,true))
+	if body!="":v.add_child(UI.label(body,27))
+	if extra:v.add_child(extra)
+	var close=func():
+		if is_instance_valid(m) and not m.is_queued_for_deletion():
 			G.unpause()
-			cb.call(), bt.size() > 2 and bt[2], 28)
-		if bt.size() > 3 and bt[3]:
-			btn.disabled = true
+			m.queue_free()
+	m.set_meta("close",close)
+	for bt in buttons:
+		var cb:Callable=bt[1]
+		var btn=UI.button(bt[0],func():
+			if m.is_queued_for_deletion():return
+			close.call()
+			cb.call(),bt.size()>2 and bt[2],28)
+		btn.disabled=bt.size()>3 and bt[3]
 		v.add_child(btn)
-	overlay_layer.add_child(m) if overlay_layer else root.add_child(m)
+	if is_instance_valid(overlay_layer):overlay_layer.add_child(m)
+	else:root.add_child(m)
 	G.pause()
-	await get_tree().process_frame
-	if is_instance_valid(p):
-		p.position.y = clampf(1280 - p.size.y - 40, 60, 1280)
+	var layout=func():
+		if not is_instance_valid(v) or not is_instance_valid(scroll):return
+		var h=clampf(v.get_combined_minimum_size().y+3,120,1116)
+		scroll.custom_minimum_size.y=h
+		p.position.y=maxf(48,1280-43-h-45)
+	v.minimum_size_changed.connect(layout)
+	layout.call()
+	layout.call_deferred()
+	if not G.settings.reduced_motion:
+		m.modulate.a=0.3
+		m.create_tween().tween_property(m,"modulate:a",1.0,0.17)
 	return m
+
+func _notification(what:int)->void:
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:_back()
+
+func _unhandled_key_input(ev:InputEvent)->void:
+	if ev is InputEventKey and ev.pressed and ev.keycode==KEY_ESCAPE:_back()
+
+func _back()->void:
+	var parent=overlay_layer if is_instance_valid(overlay_layer) else root
+	if not parent:return
+	if parent.get_child_count()>0:
+		var last=parent.get_child(-1)
+		if last.has_meta("close"):
+			last.get_meta("close").call()
+			return
+		if parent==overlay_layer:
+			if last.has_signal("done") and not last.has_method("_close"):return
+			if last.has_method("_close"):
+				last._close()
+				return
+			last.queue_free()
+			return
+	if world:
+		if dlg.active:
+			if dlg.next_btn.visible:dlg._advance()
+			return
+		open_menu()
+	elif screen and screen.page=="new":screen.back()
+	elif not OS.has_feature("web"):get_tree().quit()
 
 func open_puzzle(kind: String, title: String, help: String, on_ok: Callable) -> void:
 	var pz = Puzzle.new()
@@ -257,12 +332,25 @@ func go_zone(z: Dictionary, at := Vector2i(-1, -1), arrive_from := "") -> void:
 		hud.banner(D.V[z.id].name, D.regions[D.V[z.id].region])
 		if first:
 			G.add_journal("place", "گەیشتیتە %s." % D.V[z.id].name, z.id)
+			if G.fact("rose")=="table" and G.give("bread"):toast("نانێک لە سفرەی ڕۆژەوە بۆ تۆ.")
 		_on_enter_village(z.id)
 	hud.set_trail(-1.0 if z.kind != "trail" else 0.0)
 	Snd.play("door")
+	Snd.sync()
 	G.save_game()
 
 func _on_enter_village(v: String) -> void:
+	for tale in D.stories:
+		if tale.echo!=v or G.story_state(tale.id)!="done" or G.s.echoes.has(tale.id):continue
+		var opt=int(G.s.stories[tale.id].get("c",0))
+		var out=tale.opts[opt][1]
+		if opt==0:
+			if not G.give("bread"):G.earn(3)
+		else:
+			G.earn(4)
+		G.s.echoes[tale.id]=opt
+		G.add_journal("journey","لە "+D.V[v].name+" بیرت دەکەنەوە. "+out,v)
+		toast("دەنگوباسی "+tale.title+" تا ئێرە هاتووە. "+("دیاریی ڕێگا وەرگیرا." if opt==0 else "٤ پارەت وەرگرت."))
 	if v == "V01" and G.case_state("M01") == "solved" and not G.fact("seen_fountain_change"):
 		G.set_fact("seen_fountain_change")
 		toast("کانییەکە دەڕژێت. منداڵان بەلەمی تویکڵە گوێز دەخەنە سەر ئاو.")
@@ -275,7 +363,7 @@ func _leave_interior(o: Dictionary) -> void:
 	var sub: String = world.zone.sub
 	if sub == "home" and not G.fact("left_home"):
 		G.set_fact("left_home")
-		_grant_start_gear()
+		call_deferred("_grant_start_gear")
 	var z = {"kind": "village", "id": v, "sub": ""}
 	# find the door for this sub in the village and spawn at its front cell
 	world.load_zone(z)
@@ -301,6 +389,7 @@ func _grant_start_gear() -> void:
 	if not G.has("journal"):
 		G.give("journal")
 		got.append("دەفتەری گەشت")
+	G.save_game()
 	say([R("V01_2", "{player_name}، بێ نان و ئاو مەڕۆ. ئەمانە بۆ ڕێگا."), N("وەرتگرت: " + "، ".join(got) + ".")])
 
 func _exit_gate(o: Dictionary) -> void:
@@ -331,8 +420,17 @@ func _exit_gate(o: Dictionary) -> void:
 	sheet("ڕێگای " + D.V[o.to].name, desc + ("" if walked else "\nگەشتی خێرا دوای ئەوەی جارێک بە پێ ڕۆیشتیت دەکرێتەوە."), btns)
 
 func _fast_travel(to: String, hours: int, exposed := false, cold := false) -> void:
-	var from = vid()
-	G.advance(hours * 60, exposed, cold)
+	var from=vid()
+	if from==to:return
+	var n=G.rescues
+	var seq=preload("res://scripts/thread.gd").route(from,to,true)
+	if seq.is_empty():return
+	var previous=from
+	for next in seq:
+		var road=D.route_between(previous,next)
+		G.advance(int(road.h)*60,road.exposed,road.cold)
+		if G.rescues!=n:return
+		previous=next
 	go_zone({"kind": "village", "id": to, "sub": ""}, Vector2i(-1, -1), from if D.route_between(from, to).size() > 0 else "")
 
 func open_atlas() -> void:
@@ -342,7 +440,9 @@ func open_atlas() -> void:
 
 # ================================================================ interaction dispatch
 func _interact(o: Dictionary) -> void:
-	if dlg.active:
+	if dlg.active:return
+	if camp.match_letter(o):
+		camp.read_letter(camp.discovered())
 		return
 	match o.type:
 		"door": _door(o)
@@ -362,10 +462,12 @@ func _interact(o: Dictionary) -> void:
 		"chest": _chest()
 		"window": _window()
 		"mirror": _mirror()
-		"kitchen", "granny": _home_family()
+		"granny": _home_family()
+		"kitchen": open_craft()
 		"kilim": _kilim()
 		"hook": _letters()
-		"hearth", "table": _supper(o)
+		"hearth": open_craft()
+		"table": _supper(o)
 		"satchel": _satchel()
 		"rest": _rest(o)
 
@@ -596,11 +698,11 @@ func _case_hot(o: Dictionary) -> void:
 	var helps = {
 		"spouts": "سێ لوولە، هەر یەکێک ئەڵقەی جیاوازی هەیە. بە ڕیز بیانکەرەوە بۆ ئەوەی ئاو بگاتە نانەواخانە.",
 		"columns": "دەزووە سوورەکان لە ستوونەکاندا تێکچوون. دوو ستوون هەڵبژێرە بۆ گۆڕینەوەیان تا لە کورتەوە بۆ درێژ ڕیز دەبن.",
-		"herd": "بەرخەکە بگەڕێنەوە بۆ پەرژین. ئاراستەیەک هەڵبژێرە؛ بەرخەکە تا بەردێک دەخلیسکێت.",
+		"herd": "بەرخەکە بگەڕێنەوە بۆ پەرژین. ئاراستەیەک هەڵبژێرە؛ نیشانەی زەنگۆڵەکە تا بەردێک دەخلیسکێت.",
 		"beams": "دارەکانی سەربان ڕێک بکە. هەر دارێک دراوسێکانیشی دەجووڵێنێت.",
 		"rhythm": "گوێ لە ئاوازی دەفەکە بگرە، پاشان دووبارەی بکەرەوە بێ لێدانی کەم.",
 		"soles": "کام کڵاش ئەو شوێنپێیەی سێیەمی لە بەفردا جێهێشتووە؟",
-		"balance": "کیسە ئاردە بێ خاوەنەکان دابەش بکە تا تەرازووەکە ڕێک دەبێت.",
+		"balance": "دەست لە ژمارەکان بدە بۆ گواستنەوە بۆ ڕاست، چەپ یان خوارەوە. هەردوو لا یەکسان بکە.",
 		"seating": "قاپە زیادەکە بۆ کێ بوو؟ میوانەکان بە پێی مەرجەکان دابنێ. دوو کورسی هەڵبژێرە بۆ گۆڕینەوە.",
 		"reflect": "ئاوێنەکان بسووڕێنە تا تیشکی فانۆس بگاتە مانگی ناو ئاو.",
 		"pegs": "چوار سنگ بچەقێنە بۆ نەمامی سێو، بێ ئەوەی هیچ دووانێک سێبەر بخەنە سەر یەکتر.",
@@ -614,7 +716,7 @@ func _case_solved(c: Dictionary) -> void:
 	var pos: int = int(c.seam[0])
 	var mot: String = D.motif[c.seam[1]]
 	var mv: String = D.move[c.seam[2]]
-	G.add_journal("seam", "گرێی %s: %s ← %s. %s" % [D.kn(pos), mot, mv, c.obs], c.v)
+	G.add_journal("seam", "گرێی %s: %s • %s. %s" % [D.kn(pos), mot, mv, c.obs], c.v)
 	G.add_trust(c.who, "case")
 	G.save_game()
 	world.reload_zone()
@@ -698,6 +800,9 @@ func _job(rid: String) -> void:
 	elif "شوان" in role or "تەویلە" in role or "ڕێنما" in role:
 		kind = "oven"; pay = 15; ttl = "بانگکردنی مێگەل"
 	if kind == "delivery":
+		if G.fact("delivery")!=null:
+			dlg.push_front([R(rid,"یەکەم جار ئەو پاکەتە بگەیەنە "+D.V[G.fact("delivery").to].name+".")])
+			return
 		var others = []
 		for rr in D.routes_of(r.v):
 			others.append(D.other_end(rr, r.v))
@@ -767,7 +872,7 @@ func _shop(v: String, rid: String) -> void:
 	list.add_child(UI.label("فرۆشتن (نیوەی نرخ)", 30, D.C_POME, true))
 	for b in G.s.bag:
 		var it2 = D.item(b.key)
-		if D.is_protected(b.key) or it2.price <= 1 or b.key in ["journal", "waterskin", "parcel"]:
+		if G.guarded(b.key) or it2.price <= 1 or b.key in ["journal", "waterskin", "parcel"]:
 			continue
 		var k2: String = b.key
 		var row2 = UI.hbox(10)
@@ -779,7 +884,8 @@ func _shop(v: String, rid: String) -> void:
 				G.earn(int(it2.price) / 2)
 				Snd.play("coin")
 				refresh.call()
-				row2.queue_free(), false, 24))
+				if G.count(k2)<1:row2.queue_free()
+				else:l2.text=it2.name+" ×"+D.kn(G.count(k2)), false, 24))
 		list.add_child(row2)
 	sheet("دووکانی " + D.RES[rid].name, "", [["تەواو", func(): pass]], box)
 
@@ -793,13 +899,14 @@ func _sleep_choice(kind: String, rate: float, cost: int, on_sleep := Callable())
 	var h = G.hour()
 	var to_morning = (30.0 - h) if h > 6.0 else (6.0 - h)
 	var hrs = int(clampf(round(to_morning), 1, 12))
+	var when="تا بەیانی بخەوە" if to_morning<=12 else "پشووی درێژ بدە"
 	var body = "%s. هەر کاتژمێرێک %s پشوو. خواردن و ئاو هەر کاتژمێرێک ١ کەم دەبنەوە." % [kind, D.kn(int(rate))]
 	if cost > 0:
 		body += " نرخ: %s پارە." % D.kn(cost)
 	var n: Dictionary = G.s.needs
-	body += "\nپشوو ئێستا: %s ← دوای خەوتن تا بەیانی: %s." % [D.kn(int(n.rest)), D.kn(int(min(100.0, n.rest + rate * hrs)))]
+	body += "\nپشوو ئێستا: %s • دوای خەوتن: %s." % [D.kn(int(n.rest)), D.kn(int(min(100.0, n.rest + rate * hrs)))]
 	sheet("خەوتن", body, [
-		["تا بەیانی بخەوە (%s کاتژمێر)" % D.kn(hrs), func(): _do_sleep(hrs, rate, cost, on_sleep), true, cost > G.s.coins],
+		[when+" (%s کاتژمێر)" % D.kn(hrs), func(): _do_sleep(hrs, rate, cost, on_sleep), true, cost > G.s.coins],
 		["دوو کاتژمێر پشوو بدە", func(): _do_sleep(2, rate, cost, on_sleep), false, cost > G.s.coins],
 		["نەخێر", func(): pass]])
 
@@ -871,6 +978,7 @@ func _window() -> void:
 	G.set_fact("got_key")
 	G.give("brass_key")
 	Snd.play("pick")
+	G.save_game()
 	say([N("خۆر لە پەنجەرەکەوە دەدات. لە سەر لێوارەکەی، کلیلێکی کۆنی زەرد دەدرەوشێتەوە. هەڵتگرت.")])
 
 func _chest() -> void:
@@ -878,15 +986,16 @@ func _chest() -> void:
 		say([N("سندووقی گوێز داخراوە. کلیلەکەی لە کوێیە؟ ڕەنگە ڕووناکی پەنجەرەکە شتێک پیشان بدات.")])
 		return
 	if G.has("kilim"):
-		say([N("سندووقەکە: بۆنی مێخەک و خوری کۆن.")])
+		camp.store()
 		return
 	G.give("clove_apple")
 	G.give("kilim")
+	G.save_game()
 	Snd.play("door", 1.3)
 	G.add_journal("evidence", "لە ناوەڕاستی بەڕەکەدا چوارگۆشەیەک بڕاوە. لێوارەکەی پاک دوورراوەتەوە و دەزوویەکی پرتەقاڵیی درێژتر ماوەتەوە. یەکێک لە تیشکەکانی ئەستێرەکە قولاپییە.", "V01")
-	say([N("کلیلەکە دەسووڕێت. ناوەوەی سندووقەکە دەجووڵێت: سێوێکی وشکی مێخەک‌ڕێژکراو، و بەڕەیەکی پێچراو."),
-		N("بەڕەکە دەکەیتەوە: ناوەڕاستەکەی بەتاڵە. چوارگۆشەیەک بڕاوە و لێوارەکەی بە وردی دوورراوەتەوە. دەزوویەکی پرتەقاڵیی درێژ ماوەتەوە."),
-		N("لە ژووری تەنیشتەوە دەنگی کتری دێت.")])
+	say([N("کلیلەکە دوو جار دەسووڕێت. بۆنی مێخەک دێت. لە تەنیشت سێوە وشکەکە، نەخشەی کۆنی بەڕەکەی تێدایە."),
+		N("لەسەر نەخشەکە ئەستێرەیەک هەیە. لەسەر بەڕەکە جێگاکەی بەتاڵە. چوارگۆشەیەک بڕاوە و لێوارەکەی بە وردی دوورراوەتەوە. دەزوویەکی پرتەقاڵیی درێژ ماوەتەوە."),
+		N("لای ئاگردان، پیرۆزە دوو پیاڵە چای دادەنێت.")])
 
 func _mirror() -> void:
 	var le = LineEdit.new()
@@ -964,7 +1073,6 @@ func _family_supper() -> void:
 	dlg.push_front(lines)
 
 func _opening() -> void:
-	G.pause()
 	var lines = [
 		SP("پیرۆزە", "{player_name} گیان، سەرێکی ئەو بەڕەیە بگرە با بیکەینەوە."),
 		ME("دایە گیان، ئەوە بۆچی ناوەڕاستی بەڕەکە بەتاڵە؟"),
@@ -995,7 +1103,7 @@ func _opening() -> void:
 				G.add_journal("case", "پیرۆزە: پرسیاری زەنگۆڵەکە لە ئازادی شوان بکە.", "V03")},
 		SP("پیرۆزە", D.CASE.M01.intro[0]),
 	]
-	say(lines, func(): G.unpause())
+	say(lines, func(): G.save_game())
 
 # ================================================================ finale
 func _satchel() -> void:
@@ -1042,6 +1150,8 @@ func _finale() -> void:
 			["لە ماڵی دوو دەرگا", func(): _confirm_ending("wayhouse"), false],
 			["با گەشتەکە بەردەوام بێت", func(): _confirm_ending("journey"), false],
 		])]
+	if G.fact("rose")!=null:
+		lines.insert(1,SP("پیرۆزە","ئێستا کە لە پرد دەگەڕێمەوە، هەر جارێک ناوی ڕۆژ دەخوێنمەوە." if G.fact("rose")=="bridge" else "دەمێکە لەم ماڵە قاپێکی زیادە دادەنێم. ئەمشەو دەزانین ناوی خاوەنەکەی ڕۆژە."))
 	say(lines)
 
 func _confirm_ending(e: String) -> void:
@@ -1076,116 +1186,94 @@ func _lanterns(e: String) -> void:
 	say(lines, func(): _credits())
 
 func _credits() -> void:
+	Snd.scene("festival")
 	var c = Credits.new()
 	c.done.connect(func():
+		Snd.scene("game")
 		toast("یاری بەردەوامە: ماڵەکەت، چیرۆکە ناتەواوەکان و نەخشەکەت هەر لێرەن."))
 	overlay_layer.add_child(c)
 
 # ================================================================ menus (called from HUD)
-func open_bag() -> void:
-	var box = UI.vbox(8)
-	box.add_child(UI.label("هەڵگیراو: %s / %s کگم   •   شوێن: %s / %s   •   ئاو: %s / %s" % [D.kn(G.carry_g() / 1000), D.kn(12), D.kn(G.slots_used()), D.kn(G.max_slots()), D.kn(G.s.water), D.kn(G.water_cap())], 22, D.C_WALNUT))
-	var sc = ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(600, 720)
-	box.add_child(sc)
-	var list = UI.vbox(8)
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(list)
-	var m: Control
-	for b in G.s.bag:
-		var it = D.item(b.key)
-		var row = UI.hbox(10)
-		row.add_child(UI.icon(it.art, 64))
-		var tag = {"story": "یادگاری خێزان", "evidence": "بەڵگە", "food": "خواردن", "gear": "کەلوپەل", "tool": "ئامراز"}.get(it.group, "")
-		var l = UI.label("%s ×%s  %s" % [it.name, D.kn(b.n), ("(" + tag + ")") if tag != "" else ""], 26)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(l)
-		var k: String = b.key
-		if it.eff != null:
-			row.add_child(UI.button("بیخۆ", func():
-				var r = G.eat(k)
-				if r != "":
-					toast(r)
-					Snd.play("pick")
-					row.queue_free(), false, 24))
-		elif not D.is_protected(k) and k not in ["journal", "waterskin"]:
-			row.add_child(UI.button("دایبنێ", func():
-				G.take(k, G.count(k))
-				row.queue_free(), false, 24))
-		list.add_child(row)
-	if G.s.bag.is_empty():
-		list.add_child(UI.label("جانتاکەت بەتاڵە.", 26))
-	sheet("جانتا", "", [["ئاو بخۆرەوە", func():
-		if not G.drink():
-			toast("مەشکەکەت بەتاڵە. لە کانییەک پڕی بکەرەوە.")], ["داخستن", func(): pass]], box)
+func open_bag()->void:camp.bag()
+func open_craft()->void:camp.craft()
+func open_nearby()->void:camp.nearby()
 
 func open_journal() -> void:
 	var j = preload("res://scripts/journal.gd").new()
 	overlay_layer.add_child(j)
 
-func open_menu() -> void:
-	sheet("ڕێکخستن و یاری", "ڕۆژی %s • %s • %s" % [D.kn(G.day()), G.season(), G.weather_text()], [
-		["پاشەکەوتکردن", func():
+func open_menu()->void:
+	var opts=[
+		["نامەکانی باران   ·   %s لە ٦"%D.kn(G.s.memories.size()),func():camp.letters(),true],
+		["ڕێنمایی یاری",func():camp.help_page()],
+		["پاشەکەوتکردن",func():
 			G.save_game()
-			toast("پاشەکەوت کرا.")],
-		["ڕێکخستنەکان", func(): open_settings()],
-		["چاوەڕێ بکە (یەک کاتژمێر)", func():
+			toast("گەشتەکەت پاشەکەوت کرا.")],
+		["ڕێکخستنەکان",func():open_settings()],
+		["یەک کاتژمێر چاوەڕێ بکە",func():
 			G.advance(60)
-			world.reload_zone()],
-		["گەڕانەوە بۆ سەرەتا", func():
-			G.save_game()
-			Snd.ambience(false)
-			show_title()],
-		["داخستن", func(): pass]])
+			world.reload_zone()]]
+	if G.has_save(1):
+		opts.append(["گۆڕین بۆ گەشتی پێشوو",func():
+			if G.switch_slot():
+				_teardown_world()
+				_after_dialog.clear()
+				start_world()])
+	opts.append(["گەڕانەوە بۆ سەرەتا",func():
+		G.save_game()
+		Snd.ambience(false)
+		show_title()])
+	opts.append(["داخستن",func():pass])
+	sheet(G.s.name,"ڕۆژی %s   ·   %s   ·   %s پارە"%[D.kn(G.day()),G.season(),D.kn(G.s.coins)],opts)
 
-func open_settings(parent: Control = null) -> void:
-	var box = UI.vbox(10)
-	box.add_child(UI.label("ئاستی سەختی", 28, D.C_POME, true))
-	var diffs = [["story", "چیرۆک — نیوەی کەمبوونەوەی پێداویستی، بێ لەدەستدانی پارە، ڕێنمایی زوو"], ["journey", "گەشت — بەهای ئاسایی"], ["hard", "ڕێگای سەخت — ١.٣٥ هێندە، کەشی توندتر"]]
-	for d in diffs:
-		var b = UI.button(("✓ " if G.settings.difficulty == d[0] else "") + d[1], func():
-			G.settings.difficulty = d[0]
-			G.save_settings()
-			toast("ئاستی سەختی گۆڕا."), G.settings.difficulty == d[0], 24)
-		box.add_child(b)
-	box.add_child(UI.label("قەبارەی نووسین", 28, D.C_POME, true))
-	var row = UI.hbox(8)
-	for sc in [0.9, 1.0, 1.15, 1.3]:
-		var b2 = UI.button(D.kn(int(sc * 100)) + "٪", func():
-			G.settings.text_scale = sc
-			G.save_settings()
-			toast("قەبارەی نووسین لە پەنجەرەی داهاتوودا دەگۆڕێت."), is_equal_approx(G.settings.text_scale, sc), 24)
-		b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(b2)
+func open_settings(_parent:Control=null)->void:
+	var box=UI.vbox(12)
+	box.add_child(UI.label("ئاستی سەختی",26,D.C_POME,true))
+	var row=UI.hbox(9)
 	box.add_child(row)
-	box.add_child(UI.button("دەنگ: " + ("کراوە" if G.settings.sound else "داخراو"), func():
-		G.settings.sound = not G.settings.sound
+	var levels={"story":"چیرۆک","journey":"گەشت","hard":"سەخت"}
+	var desc=UI.label("",24,D.C_WALNUT)
+	box.add_child(desc)
+	var set_level=func(level):
+		G.settings.difficulty=level
 		G.save_settings()
-		AudioServer.set_bus_mute(0, not G.settings.sound), false, 26))
-	box.add_child(UI.button("جووڵەی کەم: " + ("بەڵێ" if G.settings.reduced_motion else "نەخێر"), func():
-		G.settings.reduced_motion = not G.settings.reduced_motion
-		G.save_settings(), false, 26))
-	if overlay_layer:
-		sheet("ڕێکخستنەکان", "", [["تەواو", func(): pass]], box)
-	else:
-		_settings_standalone(box)
-
-func _settings_standalone(box: Control) -> void:
-	var m = Control.new()
-	UI.full(m)
-	m.mouse_filter = Control.MOUSE_FILTER_STOP
-	var bg = ColorRect.new()
-	bg.color = D.C_PAPER
-	UI.full(bg)
-	m.add_child(bg)
-	var v = UI.vbox(16)
-	v.position = Vector2(40, 80)
-	v.size = Vector2(640, 1100)
-	m.add_child(v)
-	v.add_child(UI.label("ڕێکخستنەکان", 40, D.C_POME, true))
-	v.add_child(box)
-	v.add_child(UI.button("تەواو", func(): m.queue_free(), true))
-	root.add_child(m)
+		desc.text={"story":"پێداویستییەکان بە نیوەی خێرایی کەم دەبنەوە.","journey":"هاوسەنگی لە نێوان گەڕان و مانەوە.","hard":"برسێتی، تینوێتی و ماندووبوون خێراتر دەبن."}[level]
+		for child in row.get_children():UI.skin(child,child.get_meta("level")==level)
+	for key in levels:
+		var btn=UI.button(levels[key],func():set_level.call(key),false,26)
+		btn.set_meta("level",key)
+		btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		row.add_child(btn)
+	set_level.call(G.settings.difficulty)
+	box.add_child(UI.label("قەبارەی نووسین",26,D.C_POME,true))
+	var scale_row=UI.hbox(9)
+	box.add_child(scale_row)
+	for sc in [0.9,1.0,1.15,1.3]:
+		var sb=UI.button(D.kn(round(sc*100))+"٪",func():
+			G.settings.text_scale=sc
+			G.save_settings()
+			for child in scale_row.get_children():UI.skin(child,is_equal_approx(sc,child.get_meta("factor"))),is_equal_approx(sc,G.settings.text_scale),25)
+		sb.set_meta("factor",sc)
+		sb.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		scale_row.add_child(sb)
+	var toggles={"sound":"دەنگ","music":"مۆسیقا","guide":"دەزووی ڕێنما","reduced_motion":"کەمکردنەوەی جووڵە","vibrate":"لەرزین"}
+	for key in toggles:
+		var b=UI.button("",func():pass,false,26)
+		var change=func():
+			b.text=toggles[key]+("   ·   چالاک" if G.settings[key] else "   ·   ناچالاک")
+			UI.skin(b,G.settings[key])
+		change.call()
+		b.pressed.connect(func():
+			G.settings[key]=not G.settings[key]
+			G.save_settings()
+			AudioServer.set_bus_mute(0,not G.settings.sound)
+			Snd.sync()
+			change.call())
+		box.add_child(b)
+	sheet("ڕێکخستنەکان","",[["تەواو",func():
+		if world:
+			world.cam.position_smoothing_enabled=not G.settings.reduced_motion and world.zone.kind!="interior"
+			world.tiles_node.mat.set_shader_parameter("still",1.0 if G.settings.reduced_motion else 0.0)]],box)
 
 # ---------------------------------------------------------------- test helpers
 func _close_dialog_for_test() -> void:

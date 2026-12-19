@@ -1,4 +1,4 @@
-/* ڕەچەڵەک — داتای جیهان (definitions only; save state lives in engine.js) */
+/* ڕەچەڵەک — World data for Godot. Save state lives in scripts/game.gd. */
 'use strict';
 const R={};
 

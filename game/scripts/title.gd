@@ -11,6 +11,7 @@ var preview: Label
 var go_btn: Button
 var g_btns = []
 var logo: Texture2D
+var next_name=0
 
 static func clean_name(raw: String) -> String:
 	var out = ""
@@ -28,147 +29,173 @@ static func clean_name(raw: String) -> String:
 		out = out.substr(0, 20).strip_edges()
 	return out
 
+var low=UI.fade_tex(true)
+var sky=UI.fade_tex()
+var light=UI.glow_tex()
+var dusk:Texture2D
+var form:PanelContainer
+var extra=0.0
+
 func _ready() -> void:
 	UI.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
 	logo = D.tex("logo")
-	gui_input.connect(func(ev):
-		if page == "splash" and ev is InputEventMouseButton and ev.pressed:
-			_to_title())
-	get_tree().create_timer(2.6).timeout.connect(func():
-		if page == "splash":
-			_to_title())
-	Snd.play("water", 0.7)
+	dusk = D.tex("dusk")
+	Snd.scene("title")
+	_to_title()
+	if not G.settings.reduced_motion:
+		modulate.a=0.14
+		create_tween().tween_property(self,"modulate:a",1.0,0.68)
 
-func _process(delta: float) -> void:
-	t += delta
+func _process(delta:float)->void:
+	if not G.settings.reduced_motion:
+		t+=delta
 	queue_redraw()
 
 func _draw() -> void:
-	var w = 720.0
-	var h = 1280.0
-	draw_rect(Rect2(0, 0, w, h), D.C_PAPER)
-	if page == "splash":
-		var a = clampf(t / 0.8, 0, 1) * clampf((2.6 - t) / 0.5, 0, 1)
-		if logo:
-			var lw = 460.0
-			var lh = lw * logo.get_height() / logo.get_width()
-			draw_texture_rect(logo, Rect2(Vector2((w - lw) / 2, 480 - lh / 2), Vector2(lw, lh)), false, Color(1, 1, 1, a))
-		draw_string(D.font_body, Vector2(0, 1180), "دەست لێ بدە بۆ تێپەڕاندن", HORIZONTAL_ALIGNMENT_CENTER, w, 24, Color(0.35, 0.23, 0.15, 0.5 * a))
+	var ex = maxf(0,(get_viewport_rect().size.y-1280)/2)
+	var ar = maxf(1.0,get_viewport_rect().size.x/720.0)
+	var sc = maxf(ar,1.0+ex/640.0) + (0.008+sin(t*0.22)*0.008)
+	var size2 = Vector2(720,1280)*sc
+	draw_texture_rect(dusk,Rect2(Vector2(360,640)-size2*0.5,size2),false)
+	draw_texture_rect(sky,Rect2(-400,-ex,1520,365+ex),false,Color(1,1,1,0.44))
+	draw_texture_rect(low,Rect2(-400,785,1520,495+ex),false)
+	for i in 26:
+		var p=Vector2(fposmod(94*i+sin(t*0.52+i)*26,720),fposmod(i*257-t*(6+i%5),900)+90)
+		var a=0.27+0.2*sin(t*1.24+i*0.72)
+		draw_texture_rect(light,Rect2(p-Vector2(8,8),Vector2(16,16)),false,Color(1,0.68,0.18,a))
+		draw_circle(p,1.7,Color(1,0.93,0.7,a+0.12))
+	if page=="new":
+		draw_rect(Rect2(-400,-ex,1520,1280+2*ex),Color(0,0.045,0.055,0.54))
+		draw_texture_rect(logo,Rect2(233,58-ex*0.24,254,120),false)
+		UI.linework(self,Vector2(360,221),93)
 		return
-	# sky and mountains
-	draw_rect(Rect2(0, 0, w, 760), Color("#f3e7cf"))
-	UI.draw_sun(self, Vector2(360, 330), 210, Color(D.K_SUN, 0.35), t * 0.05)
-	UI.draw_sun(self, Vector2(360, 330), 150, Color(D.K_SUN, 0.65), -t * 0.08)
-	var m1 = PackedVector2Array([Vector2(0, 640), Vector2(120, 470), Vector2(230, 560), Vector2(360, 420), Vector2(500, 560), Vector2(610, 480), Vector2(720, 590), Vector2(720, 800), Vector2(0, 800)])
-	draw_colored_polygon(m1, Color("#b9c4c9"))
-	var m2 = PackedVector2Array([Vector2(0, 720), Vector2(160, 600), Vector2(300, 700), Vector2(450, 610), Vector2(600, 700), Vector2(720, 640), Vector2(720, 860), Vector2(0, 860)])
-	draw_colored_polygon(m2, Color("#8fa77a"))
-	# courtyard: wall, blue door, spring with copper bowl
-	draw_rect(Rect2(0, 820, w, 460), Color("#d9c29a"))
-	draw_rect(Rect2(60, 700, 300, 180), Color("#e6cfa8"))
-	draw_rect(Rect2(170, 760, 80, 120), Color("#2f6fae"))
-	draw_circle(Vector2(236, 822), 5, D.K_SUN)
-	draw_rect(Rect2(450, 820, 200, 50), Color("#b9a68a"))
-	var tremble = sin(t * 18.0) * 1.5
-	draw_circle(Vector2(550 + tremble, 812), 26, Color("#c26a2e"))
-	draw_rect(Rect2(524 + tremble, 790, 52, 22), Color("#d9822f"))
-	for k in 5:
-		var yy = 830.0 + fmod(t * 120 + k * 22, 60)
-		draw_circle(Vector2(500, yy), 5, Color("#6fb6c9"))
-	# flags on the wall and on a pole
-	UI.draw_pole_flag(self, Vector2(90, 700), 190, t * 3.0)
-	UI.draw_pole_flag(self, Vector2(660, 820), 150, t * 3.0 + 1.0)
-	# stitched edge floating from the open door
-	var pts = PackedVector2Array()
-	for i in 40:
-		var x = 210.0 + i * 12.0
-		pts.append(Vector2(x, 740 - i * 6 + sin(t * 2 + i * 0.4) * 18))
-	for i in pts.size() - 1:
-		if i % 2 == 0:
-			draw_line(pts[i], pts[i + 1], D.C_THREAD, 5)
 	if logo:
-		var lw2 = 420.0
-		var lh2 = lw2 * logo.get_height() / logo.get_width()
-		draw_texture_rect(logo, Rect2(Vector2((w - lw2) / 2, 210 - lh2 / 2 + 60), Vector2(lw2, lh2)), false)
-	draw_string(D.font_head, Vector2(0, 530), "پارچە ونبووەکە", HORIZONTAL_ALIGNMENT_CENTER, w, 40, D.C_POME)
+		var w=350.0
+		draw_set_transform(Vector2(0,-ex*0.57))
+		draw_texture_rect(logo,Rect2((720-w)*0.5,94,w,w*logo.get_height()/logo.get_width()),false)
+	draw_string(D.font_head,Vector2(0,321),"پارچە ونبووەکە",HORIZONTAL_ALIGNMENT_CENTER,720,38,Color("#ffdfb3"))
+	for side in [-1,1]:
+		draw_line(Vector2(360+side*133,307),Vector2(360+side*191,307),D.HONEY,1.5)
+		UI.gem(self,Vector2(360+side*193,307),4,D.HONEY)
+	draw_set_transform(Vector2.ZERO)
+	UI.linework(self,Vector2(360,1210),88)
 
 func _to_title() -> void:
-	page = "title"
+	page="title"
 	_rebuild()
 
 func _rebuild() -> void:
 	if ui_box:
 		ui_box.queue_free()
-	ui_box = UI.vbox(16)
-	ui_box.position = Vector2(110, 900)
-	ui_box.size = Vector2(500, 340)
+	ui_box = UI.vbox(14)
+	ui_box.position = Vector2(108,906 if G.has_save() else 972)
+	ui_box.size = Vector2(504,0)
 	add_child(ui_box)
-	if page == "title":
-		ui_box.add_child(UI.button("یاریی نوێ", func():
-			page = "new"
-			_rebuild_new(), true, 34))
-		var c = UI.button("بەردەوامبوون", func(): main.continue_game(), false, 32)
-		c.disabled = not G.has_save()
+	var fresh=func():
+		page="new"
+		_rebuild_new()
+	var resume=G.has_save()
+	if resume:
+		var c = UI.button("بەردەوامبوون",func(): main.continue_game(),true,33)
 		ui_box.add_child(c)
-		ui_box.add_child(UI.button("ڕێکخستنەکان", func(): main.open_settings(), false, 30))
+	var b=UI.button("گەشتێکی نوێ" if resume else "دەستپێکردنی گەشت",fresh,not resume,31)
+	UI.skin(b,not resume,true)
+	ui_box.add_child(b)
+	var o=UI.button("ڕێکخستنەکان",func():main.open_settings(),false,27)
+	o.flat=true
+	for kind in ["normal","hover","pressed","focus"]:
+		o.add_theme_stylebox_override(kind,StyleBoxEmpty.new())
+	for state in ["font_color","font_focus_color","font_hover_color","font_pressed_color"]:
+		o.add_theme_color_override(state,D.C_PAPER)
+	ui_box.add_child(o)
+
+func back()->void:
+	if form and is_instance_valid(form):
+		form.queue_free()
+		form=null
+	ui_box=null
+	_to_title()
 
 func _rebuild_new() -> void:
+	page="new"
 	if ui_box:
 		ui_box.queue_free()
-	var panel = PanelContainer.new()
-	panel.position = Vector2(40, 560)
-	panel.size = Vector2(640, 660)
-	panel.add_theme_stylebox_override("panel", UI.box(D.C_PAPER, D.C_WALNUT, 3, 26, 24))
-	add_child(panel)
-	ui_box = UI.vbox(16)
-	panel.add_child(ui_box)
-	ui_box.add_child(UI.label("گەشتیار کێیە؟", 36, D.C_POME, true))
-	var row = UI.hbox(12)
-	g_btns = []
-	for spec in [["girl", "کچ"], ["boy", "کوڕ"]]:
-		var gid: String = spec[0]
-		var b = UI.button(spec[1], func():
-			gender = gid
-			_mark_gender(), gid == gender, 32)
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.set_meta("g", gid)
+	form=PanelContainer.new()
+	# Keep the field above the keyboard and all tap targets fixed during focus changes.
+	form.position=Vector2(46,276)
+	form.custom_minimum_size=Vector2(628,0)
+	form.add_theme_stylebox_override("panel",UI.box(Color("#092429f3"),D.HAIR,2,30,34))
+	add_child(form)
+	ui_box=UI.vbox(18)
+	form.add_child(ui_box)
+	ui_box.add_child(UI.label("ناوی گەشتیار",38,D.HONEY,true))
+	var field=UI.hbox(12)
+	ui_box.add_child(field)
+	name_edit=LineEdit.new()
+	name_edit.custom_minimum_size=Vector2(360,90)
+	name_edit.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	name_edit.text_direction=Control.TEXT_DIRECTION_AUTO
+	name_edit.alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	name_edit.max_length=30
+	name_edit.placeholder_text="ناوەکەت بنووسە"
+	name_edit.add_theme_font_size_override("font_size",32)
+	name_edit.add_theme_color_override("font_placeholder_color",Color("#747471"))
+	name_edit.add_theme_color_override("caret_color",D.NIGHT)
+	name_edit.text_changed.connect(func(_x):_update_preview())
+	name_edit.text_submitted.connect(func(_x):name_edit.release_focus())
+	field.add_child(name_edit)
+	var suggest=UI.button("پێشنیار",_suggest_name,false,24)
+	suggest.custom_minimum_size=Vector2(144,90)
+	field.add_child(suggest)
+	var row=UI.hbox(16)
+	g_btns=[]
+	for spec in [["girl","کچ"],["boy","کوڕ"]]:
+		var gid:String=spec[0]
+		var b=UI.button(spec[1],func():
+			gender=gid
+			_mark_gender(),gid==gender,31)
+		b.size_flags_horizontal=SIZE_EXPAND_FILL
+		b.set_meta("g",gid)
 		g_btns.append(b)
 		row.add_child(b)
 	ui_box.add_child(row)
-	ui_box.add_child(UI.label("ناوت چییە؟", 30))
-	name_edit = LineEdit.new()
-	name_edit.custom_minimum_size = Vector2(580, 84)
-	name_edit.alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	name_edit.max_length = 40
-	name_edit.placeholder_text = "ناو"
-	name_edit.add_theme_font_size_override("font_size", 32)
-	name_edit.text_changed.connect(func(_x): _update_preview())
-	name_edit.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_DEFAULT
-	ui_box.add_child(name_edit)
-	preview = UI.label("", 26, D.C_WALNUT)
+	_mark_gender()
+	preview=UI.label("",26,D.SILVER)
 	ui_box.add_child(preview)
-	go_btn = UI.button("با بڕۆین", func():
-		var nm = clean_name(name_edit.text)
-		if nm != "":
-			main.start_new(nm, gender), true, 34)
+	go_btn=UI.button("چوونە ناو چیرۆکەکە",func():
+		var nm=clean_name(name_edit.text)
+		if nm!="":
+			if G.has_save():
+				var note="گەشتی ئێستات لە شوێنی دووەم پاشەکەوت دەکرێت. لە مێنیوەوە دەتوانیت بگەڕێیتەوە بۆی."
+				if G.has_save(1):note="تەنها دوو گەشت پاشەکەوت دەبن. ئەگەر دەست پێ بکەیت، گەشتی شوێنی دووەم دەسڕدرێتەوە و گەشتی ئێستات دەچێتە شوێنی دووەم."
+				main.sheet("گەشتێکی نوێ",note,[["دەست پێ بکە",func():main.start_new(nm,gender),true],["گەڕانەوە",func():pass]])
+			else:
+				main.start_new(nm,gender),true,30)
+	UI.skin(go_btn,true,true)
 	ui_box.add_child(go_btn)
-	ui_box.add_child(UI.button("گەڕانەوە", func():
-		panel.queue_free()
-		ui_box = null
-		_to_title(), false, 26))
+	var prev=UI.button("گەڕانەوە",back,false,26)
+	UI.skin(prev,false,true)
+	ui_box.add_child(prev)
 	_update_preview()
-	panel.set_meta("panel", true)
-	# keep the go button above a virtual keyboard
-	name_edit.focus_entered.connect(func(): panel.position.y = 140)
-	name_edit.focus_exited.connect(func(): panel.position.y = 560)
 
-func _mark_gender() -> void:
+func _suggest_name()->void:
+	var names=["ئاڤین","گوڵان","هێلین","ڕۆژین","نەرمین"] if gender=="girl" else ["ئارام","ڕاستگۆ","دڵشاد","ئاراس","هەژار"]
+	name_edit.text=names[next_name%names.size()]
+	next_name+=1
+	name_edit.caret_column=name_edit.text.length()
+	_update_preview()
+
+func _mark_gender()->void:
 	for b in g_btns:
-		var on: bool = b.get_meta("g") == gender
-		b.add_theme_stylebox_override("normal", UI.box(D.C_THREAD if on else Color("#efe6d6"), D.C_INK if on else D.C_WALNUT, 2, 18))
+		var on:bool=b.get_meta("g")==gender
+		UI.skin(b,false,true)
+		if on:
+			for st in ["normal","hover","focus"]:
+				b.add_theme_stylebox_override(st,UI.box(Color("#314644"),D.HONEY,2,16,12))
+			b.add_theme_color_override("font_color",D.HONEY)
 
-func _update_preview() -> void:
-	var nm = clean_name(name_edit.text)
-	go_btn.disabled = nm == ""
-	preview.text = ("پیرۆزە دەڵێت: «%s گیان...»" % nm) if nm != "" else "ناوێک بنووسە (١ تا ٢٠ پیت)."
+func _update_preview()->void:
+	var nm=clean_name(name_edit.text)
+	go_btn.disabled=nm==""
+	preview.text=("«%s گیان، ئەو سندووقە بکەرەوە.»"%nm) if nm!="" else "دواتر لە ئاوێنەی ماڵەوە دەتوانیت ناوت بگۆڕیت."

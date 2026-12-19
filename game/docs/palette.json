@@ -1,0 +1,36 @@
+{
+ "orange": "#F37205",
+ "char": "#111110",
+ "white": "#F7F4ED",
+ "stones": [
+  "#cdb898",
+  "#c2ab86",
+  "#d8c6a5",
+  "#b59f7c",
+  "#c9b28c",
+  "#bea583"
+ ],
+ "mortar": "#8c7759",
+ "roof": "#6d5238",
+ "roofTop": "#8a6c4b",
+ "beam": "#4e3420",
+ "doors": [
+  "#2f6f7a",
+  "#7a4b2a",
+  "#33598a",
+  "#5d6f3a"
+ ],
+ "grass": "#86a84f",
+ "grassD": "#5f8236",
+ "dirt": "#b58b5e",
+ "path": "#c9a476",
+ "red": "#b3261e",
+ "indigo": "#23395d",
+ "ochre": "#d9a21b",
+ "cream": "#f2e6cf",
+ "skin": [
+  "#e9b98f",
+  "#d9a377",
+  "#c98f62"
+ ]
+}

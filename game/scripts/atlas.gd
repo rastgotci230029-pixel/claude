@@ -9,42 +9,30 @@ var map: Control
 var info: Label
 var go_btn: Button
 var sel = ""
+var track_btn:Button
+var itinerary=[]
+var hours=0
+const Routes=preload("res://scripts/thread.gd")
 var t = 0.0
 var zoom = 1.0
 var pan = Vector2.ZERO
 var _drag_from = null
 
 const OX := 30.0
-const OY := 40.0
+const OY := 28.0
 const SX := 6.6
-const SY := 8.6
+const SY := 8.35
 
-# original stylized landmass (0-100 composition space), not a surveyed outline
-const LAND := [
-	Vector2(4, 30), Vector2(10, 18), Vector2(22, 12), Vector2(34, 8), Vector2(48, 6), Vector2(60, 5), Vector2(70, 10),
-	Vector2(78, 18), Vector2(86, 26), Vector2(92, 38), Vector2(95, 50), Vector2(93, 62), Vector2(90, 74), Vector2(86, 84),
-	Vector2(76, 92), Vector2(64, 96), Vector2(50, 95), Vector2(40, 92), Vector2(32, 84), Vector2(24, 72), Vector2(14, 64),
-	Vector2(6, 56), Vector2(3, 44)]
-const RIDGES := [
-	[Vector2(20, 16), Vector2(36, 12), Vector2(52, 10), Vector2(66, 12)],
-	[Vector2(70, 18), Vector2(78, 30), Vector2(84, 44), Vector2(86, 58), Vector2(84, 72)],
-	[Vector2(58, 34), Vector2(64, 46), Vector2(70, 58), Vector2(74, 70)],
-	[Vector2(30, 30), Vector2(40, 28), Vector2(50, 30)],
-]
-const RIVERS := [
-	[Vector2(30, 14), Vector2(28, 26), Vector2(22, 40), Vector2(16, 52), Vector2(10, 62)],
-	[Vector2(50, 12), Vector2(46, 28), Vector2(42, 44), Vector2(40, 60), Vector2(44, 78), Vector2(48, 94)],
-	[Vector2(68, 40), Vector2(62, 54), Vector2(56, 70), Vector2(52, 86)],
-	[Vector2(80, 50), Vector2(74, 64), Vector2(66, 80)],
-]
 const REGION_LABEL := {"N": Vector2(40, 20), "S": Vector2(60, 76), "E": Vector2(80, 40), "W": Vector2(20, 47)}
 
 func _ready() -> void:
 	UI.full(self)
 	mouse_filter = MOUSE_FILTER_STOP
 	var bg = ColorRect.new()
-	bg.color = Color("#efe6d3")
-	UI.full(bg)
+	bg.color = D.NIGHT
+	bg.position=Vector2(-720,-640)
+	bg.size=Vector2(2160,2560)
+	bg.mouse_filter=Control.MOUSE_FILTER_STOP
 	add_child(bg)
 	map = Control.new()
 	map.position = Vector2(0, 110)
@@ -53,7 +41,7 @@ func _ready() -> void:
 	map.draw.connect(_draw_map)
 	map.gui_input.connect(_map_input)
 	add_child(map)
-	var head = UI.label("نەخشەی کوردستانی گەورە", 38, D.C_POME, true)
+	var head = UI.label("نەخشەی کوردستانی گەورە", 35, D.HONEY, true)
 	head.position = Vector2(150, 24)
 	head.size = Vector2(540, 60)
 	add_child(head)
@@ -63,30 +51,40 @@ func _ready() -> void:
 	flag.draw.connect(func(): UI.draw_flag(flag, Rect2(Vector2.ZERO, Vector2(96, 62)), t * 2.0))
 	flag.set_meta("anim", true)
 	add_child(flag)
-	var cap = UI.label("نەخشەیەکی چیرۆکیی کوردستانی گەورە، گوند و ڕێگاکان خەیاڵین.", 22, D.C_WALNUT)
+	var cap = UI.label("نەخشەیەکی چیرۆکیی کوردستانی گەورە، گوند و ڕێگاکان خەیاڵین.", 21, D.SILVER)
 	cap.position = Vector2(20, 1012)
 	cap.size = Vector2(680, 40)
 	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(cap)
-	info = UI.label("گوندێک هەڵبژێرە.", 26)
-	info.position = Vector2(20, 1050)
+	info = UI.label("گوندێک هەڵبژێرە بۆ دیاریکردنی ڕێگاکە.", 24,D.C_PAPER)
+	info.add_theme_font_size_override("font_size",25)
+	info.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	info.position = Vector2(20, 1056)
 	info.size = Vector2(680, 90)
 	add_child(info)
-	var row = UI.hbox(10)
+	var row = UI.hbox(6)
 	row.position = Vector2(20, 1160)
 	row.size = Vector2(680, 90)
 	add_child(row)
-	var back = UI.button("گەڕانەوە", func():
+	var back = UI.button("داخستن", func():
 		closed.emit()
 		queue_free(), false, 28)
 	go_btn = UI.button("گەشتی خێرا", _go, true, 28)
 	go_btn.disabled = true
 	var zin = UI.button("+", func(): _zoom(1.25), false, 34)
-	var zout = UI.button("−", func(): _zoom(0.8), false, 34)
-	var ctr = UI.button("ناوەند", func():
-		zoom = 1.0
-		pan = Vector2.ZERO, false, 26)
-	for b in [back, go_btn, zin, zout, ctr]:
+	var zout = UI.button("-", func(): _zoom(0.8), false, 34)
+	track_btn=UI.button("ڕێنما",func():
+		G.s.tracking="" if sel==here() else sel
+		G.settings.guide=true
+		G.save_settings()
+		G.save_game()
+		get_tree().call_group("world","refresh_goal")
+		queue_free(),true,26)
+	track_btn.disabled=true
+	for b in [back,track_btn,go_btn,zin,zout]:
+		UI.skin(b,b==track_btn,true)
+		b.add_theme_font_size_override("font_size",24 if b not in [zin,zout] else 34)
+		b.size_flags_stretch_ratio=0.70 if b in [zin,zout] else (1.55 if b==go_btn else 1.15)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		row.add_child(b)
 	G.pause()
@@ -95,10 +93,11 @@ func _exit_tree() -> void:
 	G.unpause()
 
 func _zoom(f: float) -> void:
-	zoom = clampf(zoom * f, 0.8, 2.6)
+	zoom = clampf(zoom * f, 1.0, 2.6)
+	_clamp_pan()
 
 func _process(delta: float) -> void:
-	t += delta
+	if not G.settings.reduced_motion:t+=delta
 	map.queue_redraw()
 	for c in get_children():
 		if c.has_meta("anim"):
@@ -147,10 +146,14 @@ func _map_input(ev: InputEvent) -> void:
 					_tap(ev.position)
 				_drag_from = null
 	elif ev is InputEventMouseMotion and _drag_from != null and (ev.button_mask & MOUSE_BUTTON_MASK_LEFT):
-		pan += ev.relative
+		pan+=ev.relative
+		_clamp_pan()
 	elif ev is InputEventMagnifyGesture:
 		_zoom(ev.factor)
 
+func _clamp_pan()->void:
+	var lim=Vector2(352,440)*(zoom-1.0)
+	pan=pan.clamp(-lim,lim)
 func _tap(p: Vector2) -> void:
 	var best = ""
 	var bd = 40.0
@@ -164,104 +167,67 @@ func _tap(p: Vector2) -> void:
 	sel = best
 	Snd.play("page")
 	var v: Dictionary = D.V[sel]
-	var known: bool = G.s.discovered.has(sel)
-	var txt = "%s — %s" % [v.name if known else "گوندێکی نەناسراو", D.regions[v.region]]
-	var c = D.case_of(sel)
-	if not c.is_empty() and known:
-		txt += "\nدۆسیە: %s (%s)" % [c.title, {"unseen": "نەبینراو", "heard": "بیستراو", "investigating": "لە لێکۆڵینەوەدا", "solved": "چارەسەرکراو"}[G.case_state(c.id)]]
-	var rr = reachable()
-	if sel == here():
-		txt += "\nتۆ لێرەیت."
-		go_btn.disabled = true
-	elif rr.has(sel):
-		txt += "\nگەشتی خێرا: نزیکەی %s کاتژمێر بە ڕێگای ناسراودا." % D.kn(rr[sel])
-		go_btn.disabled = false
-	else:
-		txt += "\nبۆ گەشتی خێرا، سەرەتا ڕێگاکە بە پێ بڕۆ."
-		go_btn.disabled = true
-	info.text = txt
+	var start=here()
+	var now=G.s.zone.to if start=="" else start
+	itinerary=Routes.route(now,sel)
+	hours=0
+	var cursor=now
+	for k in itinerary:
+		hours+=int(D.route_between(cursor,k).h)
+		cursor=k
+	var txt=v.name+"   ·   "+D.regions[v.region]
+	if hours>0:txt+="   ·   "+D.kn(hours)+" کاتژمێر"
+	var rr=reachable()
+	go_btn.disabled=not rr.has(sel) or sel==start
+	track_btn.disabled=false
+	if sel==start:
+		txt+="\nتۆ لێرەیت. بۆ لابردنی ئامانج دەست لە ڕێنما بدە."
+	elif not go_btn.disabled:
+		txt+="\nگەشتی خێرا لە ڕێگاکانی پێشوو   ·   "+D.kn(rr[sel])+" کاتژمێر"
+	elif not itinerary.is_empty():
+		txt+="\nیەکەم وێستگە   ·   "+D.V[itinerary[0]].name
+	else:txt+="\nسەرەتا گەشتەکەت تەواو بکە."
+	info.text=txt
 
-func _go() -> void:
-	var rr = reachable()
-	if sel != "" and rr.has(sel):
-		travel.emit(sel, rr[sel])
+func _go()->void:
+	var rr=reachable()
+	if sel!="" and rr.has(sel) and sel!=here():
+		travel.emit(sel,rr[sel])
 		queue_free()
 
-func _poly(pts: Array) -> PackedVector2Array:
-	var out = PackedVector2Array()
-	for p in pts:
-		out.append(P(p))
-	return out
-
-func _draw_map() -> void:
-	var m = map
-	m.draw_rect(Rect2(Vector2.ZERO, map.size), Color("#cfdde0"))
-	var land = _poly(LAND)
-	m.draw_colored_polygon(land, Color("#d9c9a3"))
-	# seasonal tint
-	var se = G.season()
-	var tint = {"بەهار": Color("#a9c27a"), "هاوین": Color("#c9b878"), "پاییز": Color("#c99a5c"), "زستان": Color("#e3e8ea")}[se]
-	var inner = []
-	for p in LAND:
-		inner.append(Vector2(50, 50).lerp(p, 0.86))
-	m.draw_colored_polygon(_poly(inner), Color(tint, 0.55))
-	var closed_land = land.duplicate()
-	closed_land.append(land[0])
-	m.draw_polyline(closed_land, Color("#8a6a45"), 3)
-	# soft region washes
-	var rc = {"N": Color(1, 1, 1, 0.18), "S": Color(0.66, 0.2, 0.18, 0.08), "E": Color(0.15, 0.54, 0.28, 0.08), "W": Color(1, 0.75, 0.1, 0.08)}
-	for k in REGION_LABEL:
-		m.draw_circle(P(REGION_LABEL[k]), 140 * zoom, rc[k])
-	for rv in RIVERS:
-		m.draw_polyline(_poly(rv), Color("#5fa3b8"), 3 * zoom)
-	for rg in RIDGES:
-		var pts = _poly(rg)
-		for i in pts.size() - 1:
-			for k in 4:
-				var p = pts[i].lerp(pts[i + 1], k / 4.0)
-				m.draw_colored_polygon(PackedVector2Array([p + Vector2(-12, 8) * zoom, p + Vector2(0, -14) * zoom, p + Vector2(12, 8) * zoom]), Color("#9c8463"))
-				m.draw_line(p + Vector2(0, -14) * zoom, p + Vector2(4, -6) * zoom, Color("#f2efe6"), 2)
+func _draw_map()->void:
+	var m=map
+	m.draw_texture_rect(D.tex("parchment"),Rect2(Vector2(360,450)*(1-zoom)+pan,Vector2(720,900)*zoom),false)
 	for k in REGION_LABEL:
 		var lp = P(REGION_LABEL[k])
-		m.draw_string(D.font_head, lp - Vector2(80, 0), D.regions[k], HORIZONTAL_ALIGNMENT_CENTER, 160, int(34 * zoom), Color(0.35, 0.23, 0.15, 0.55))
-	# routes
+		m.draw_string(D.font_head,lp-Vector2(90,0),D.regions[k],HORIZONTAL_ALIGNMENT_CENTER,180,28,Color("#4a281e91"))
 	for r in D.routes:
 		var a = P(Vector2(D.V[r.a].x, D.V[r.a].y))
 		var b = P(Vector2(D.V[r.b].x, D.V[r.b].y))
-		var walked: bool = G.s.walked.has(r.id)
-		var known: bool = G.s.discovered.has(r.a) or G.s.discovered.has(r.b)
-		if walked:
-			var n = int(a.distance_to(b) / 14.0)
-			for i in n:
-				if i % 2 == 0:
-					m.draw_line(a.lerp(b, float(i) / n), a.lerp(b, float(i + 1) / n), D.C_THREAD, 4)
-		elif known:
-			var n2 = int(a.distance_to(b) / 10.0)
-			for i in n2:
-				if i % 3 == 0:
-					m.draw_line(a.lerp(b, float(i) / n2), a.lerp(b, float(i + 1) / n2), Color(0.35, 0.23, 0.15, 0.45), 2)
-	# pins
+		var walked = G.s.walked.has(r.id)
+		if walked:m.draw_line(a,b,Color("#164348d9"),4,true)
+		else:m.draw_dashed_line(a,b,Color("#4e3a268b"),2.0,7.0,true,true)
+	var cursor=G.s.zone.to if here()=="" else here()
+	for k in itinerary:
+		var a=P(Vector2(D.V[cursor].x,D.V[cursor].y))
+		var b=P(Vector2(D.V[k].x,D.V[k].y))
+		m.draw_line(a,b,Color("#a3421d"),6,true)
+		m.draw_dashed_line(a,b,Color("#ffe4a5"),2,6,true,true)
+		cursor=k
 	for v in D.villages:
-		var p = P(Vector2(v.x, v.y))
-		var known: bool = G.s.discovered.has(v.id)
-		var core: bool = v.core
-		var solved = false
-		var c = D.case_of(v.id)
-		if not c.is_empty():
-			solved = G.case_state(c.id) == "solved"
-		m.draw_circle(p, (13 if core else 9) * zoom, D.C_INK)
-		m.draw_circle(p, (11 if core else 7) * zoom, D.C_PAPER if known else Color("#bcae94"))
-		if solved:
-			UI.draw_pole_flag(m, p - Vector2(0, 4), 46 * zoom, t * 3.0 + v.x)
-		if sel == v.id:
-			m.draw_arc(p, 22 * zoom, 0, TAU, 24, D.C_THREAD, 4)
-		if known:
-			m.draw_string(D.font_body, p + Vector2(-80, 34 * zoom), v.name, HORIZONTAL_ALIGNMENT_CENTER, 160, int(20 * clampf(zoom, 1.0, 1.6)), D.C_INK)
-	var h = here()
-	if h != "":
-		var hp = P(Vector2(D.V[h].x, D.V[h].y))
-		UI.draw_knot(m, hp - Vector2(0, 6), Vector2(1, 0.4), abs(sin(t * 3)) * 3, 0.9)
-	# compass with a 21-ray sun
-	var cp = Vector2(660, 70)
-	UI.draw_sun(m, cp, 34, D.K_SUN, t * 0.1)
-	m.draw_string(D.font_head, cp + Vector2(-30, -42), "باکوور", HORIZONTAL_ALIGNMENT_CENTER, 60, 20, D.C_WALNUT)
+		var p=P(Vector2(v.x,v.y))
+		var visited=G.s.discovered.has(v.id)
+		var c=D.case_of(v.id)
+		var solved=not c.is_empty() and G.case_state(c.id)=="solved"
+		var rad=13.0 if v.core else 9.0
+		UI.gem(m,p,rad+3,D.NIGHT,Color("#ffebbd"))
+		UI.gem(m,p,rad-3,D.C_THREAD if visited else Color("#f4e8c9"),D.NIGHT)
+		if solved:UI.draw_pole_flag(m,p-Vector2(0,5),48,t*2+v.x)
+		if sel==v.id or G.s.tracking==v.id:m.draw_arc(p,22.0+sin(t*3)*2,0,TAU,42,D.C_POME,3,true)
+		if visited or sel==v.id or zoom>1.46:
+			var wid=clampf(D.font_head.get_string_size(v.name,HORIZONTAL_ALIGNMENT_CENTER,-1,20).x+18,60,155)
+			var off=Vector2(-wid*0.5,19)
+			m.draw_style_box(UI.box(Color("#0e2a2de9"),D.HONEY,1,8,0),Rect2(p+off,Vector2(wid,35)))
+			m.draw_string(D.font_head,p+off+Vector2(0,24),v.name,HORIZONTAL_ALIGNMENT_CENTER,wid,20,D.C_PAPER)
+	var h=here()
+	if h!="":UI.draw_knot(m,P(Vector2(D.V[h].x,D.V[h].y)),Vector2(0,-1),1.0,0.82)
