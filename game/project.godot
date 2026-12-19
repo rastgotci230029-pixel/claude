@@ -4,7 +4,7 @@ config_version=5
 [application]
 
 config/name="Rechelek – Kilim"
-config/version="2.0.0"
+config/version="2.1.0"
 config/quit_on_go_back=false
 run/max_fps=60
 config/description="ڕەچەڵەک — پارچە ونبووەکە"

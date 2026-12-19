@@ -66,12 +66,18 @@ func sync()->void:
 		music="music_newroz_dance_halparke"
 		vol=-8
 	elif mode=="game" and not G.s.is_empty():
-		if G.is_night():
+		var w=get_tree().get_first_node_in_group("world")
+		if w and w.zone.get("kind","")=="village" and w.fire_at!=Vector2.INF:
+			# Newroz evening: the bonfire crackles and the halparke plays
+			snd="ambience_night_fire_crickets"
+			music="music_newroz_dance_halparke"
+			vol=-11
+		elif G.is_night():
 			snd="ambience_night_fire_crickets"
 			music=""
 		elif G.s.zone.kind=="trail":
 			snd="ambience_spring_water"
-		vol=-20
+		if music!="music_newroz_dance_halparke":vol=-20
 	if not G.settings.sound:snd=""
 	if not G.settings.sound or not G.settings.music:music=""
 	var key=snd+music+mode

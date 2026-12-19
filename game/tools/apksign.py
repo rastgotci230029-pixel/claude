@@ -74,7 +74,7 @@ def write_aligned(entries):
         name = e["name"]
         align = 4
         if e["method"] == 0 and name.endswith(b".so"):
-            align = 4096
+            align = 16384
         extra = b""
         if e["method"] == 0:
             data_start = off + 30 + len(name)

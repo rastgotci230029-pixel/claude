@@ -28,7 +28,7 @@ for info in z.infolist():
         lh = info.header_offset
         nl, el = struct.unpack_from("<HH", d, lh + 26)
         start = lh + 30 + nl + el
-        if start % (4096 if info.filename.endswith(".so") else 4):
+        if start % (16384 if info.filename.endswith(".so") else 4):
             mis += 1
 print("misaligned stored entries:", mis)
 e = d.rfind(b"PK\x05\x06")

@@ -49,6 +49,10 @@ const People=preload("res://scripts/people.gd")
 var critters: Array = []       # wandering animals: {key,pos,home,to,wait,face,speed,rad}
 var res_face := {}             # resident id -> screen facing
 var walk_t := 0.0
+var fire_at := Vector2.INF     # Newroz bonfire in the plaza, when lit
+var _newroz_told := ""
+var birds: Array = []          # [pos, vel, flap]
+var _bird_cd := 6.0
 const ROOM={
 "bed":Vector2(70,600),"chest":Vector2(190,465),"window":Vector2(155,307),"mirror":Vector2(312,267),
 "kitchen":Vector2(472,350),"granny":Vector2(480,500),"kilim":Vector2(370,718),"hook":Vector2(596,337),"leave":Vector2(662,425)}
@@ -183,6 +187,10 @@ func _spawn_critters() -> void:
 		if zone.get("sub", "") == "home" and int(G.s.get("cat_suppers", 0)) >= 3:
 			critters.append({"key": "cat", "pos": Vector2(300, 790), "home": Vector2(330, 760), "to": Vector2(300, 790), "wait": 3.0, "face": Vector2(1, 0.5), "speed": 24.0, "rad": 70.0, "room": true, "walking": false})
 		return
+	fire_at = Vector2.INF
+	birds = []
+	if zone.kind == "village" and is_newroz():
+		_light_newroz(r2)
 	if zone.kind != "village":
 		if zone.kind == "trail" and region == "N" and r2.randf() < 0.6:
 			_flock("sheep", 3 + r2.randi() % 3, r2, 28.0)
@@ -201,6 +209,27 @@ func _spawn_critters() -> void:
 		_flock("cat", 1, r2, 24.0, _home_door())
 	elif r2.randf() < 0.4:
 		_flock("cat", 1, r2, 24.0)
+
+## Newroz: the first day of every spring, from six in the evening into the night.
+func is_newroz() -> bool:
+	return (G.day() - 1) % 28 == 0 and G.hour() >= 18.0 and G.hour() < 23.75
+
+func _light_newroz(r2: RandomNumberGenerator) -> void:
+	var ctr = Vector2i(W / 2, H / 2)
+	fire_at = cell_center(ctr + Vector2i(1, 0))
+	var looks: Array = []
+	for rr in D.residents_of(zone.id):
+		looks.append(People.look_for(rr))
+	for extra in ["w_red", "m_olive", "w_green", "m_indigo", "w_saffron", "m_grey", "girl", "boy", "w_plum", "m_khaki"]:
+		looks.append(extra)
+	var n = 10
+	for i in n:
+		var a = TAU * i / n
+		critters.append({"key": looks[i % looks.size()], "dancer": true, "ang": a, "pos": fire_at + Vector2(cos(a) * 150.0, sin(a) * 74.0), "face": Vector2(-sin(a), cos(a) * 0.5), "walking": true, "home": fire_at, "to": fire_at, "wait": 0.0, "speed": 0.0, "rad": 0.0})
+	var key = str(zone.id) + str(G.day())
+	if _newroz_told != key:
+		_newroz_told = key
+		G.toast.emit("نەورۆزتان پیرۆز بێت! ئاگری نەورۆز لە گۆڕەپانەکە داگیرساوە و خەڵک هەڵدەپەڕن.")
 
 func _home_door() -> Vector2i:
 	for o in objs:
@@ -230,6 +259,13 @@ func _walkable_px(p: Vector2) -> bool:
 
 func _update_critters(delta: float) -> void:
 	for c in critters:
+		if c.get("dancer", false):
+			c.ang -= delta * 0.16
+			var dip = 1.0 + 0.05 * sin(t * 5.0 + c.ang * 3.0)
+			c.pos = fire_at + Vector2(cos(c.ang) * 150.0, sin(c.ang) * 74.0 * dip)
+			c.face = Vector2(sin(c.ang), -cos(c.ang) * 0.5).normalized()
+			c.walking = true
+			continue
 		if c.wait > 0.0:
 			c.wait -= delta
 			c.walking = false
@@ -956,6 +992,7 @@ func _process(delta: float) -> void:
 			bob_t += delta * 10.0
 	if not G.settings.reduced_motion:
 		_update_critters(delta)
+		_update_birds(delta)
 		walk_t += delta * (1.0 if path.size() > 0 else 0.0)
 	for p in prints:
 		p[2] -= delta * 0.5
@@ -1047,8 +1084,15 @@ func _draw()->void:
 				draw_dashed_line(prev,pt,Color("#ffd693"),3.0,9.0,true,true)
 			prev=pt
 		draw_arc(prev,16,0,TAU,24,D.HONEY,3,true)
-	for c in critters:
-		People.draw(self,c.key,c.pos,c.face,c.walking,t+c.home.x*0.01,1.15 if c.get("room",false) else 0.74)
+	var crowd=critters.duplicate()
+	crowd.sort_custom(func(a,b):return a.pos.y<b.pos.y)
+	var fire_drawn=fire_at==Vector2.INF
+	for c in crowd:
+		if not fire_drawn and c.pos.y>fire_at.y:
+			_draw_fire(fire_at)
+			fire_drawn=true
+		People.draw(self,c.key,c.pos,c.face,c.walking,(t*0.55 if c.get("dancer",false) else t)+c.home.x*0.01,1.15 if c.get("room",false) else 0.74)
+	if not fire_drawn:_draw_fire(fire_at)
 	for o in sorted_objs:
 		if not o.has("icell"):continue
 		var p=_hit_spot(o)
@@ -1107,6 +1151,74 @@ func _draw()->void:
 		_halo(player_pos,Vector2(155,135) if G.has("lantern") else Vector2(70,58),Color(1.0,0.6,0.18,0.43))
 	if free_camera.length()>80:draw_dashed_line(player_pos,cam.position,Color(D.HONEY,0.45),2.0,9.0)
 	_draw_player(ir)
+	if not ir:_draw_ambient()
+
+func _draw_fire(p:Vector2)->void:
+	_halo(p-Vector2(0,30),Vector2(260,170),Color(1,0.5,0.12,0.30+0.06*sin(t*9)))
+	# logs
+	for i in 3:
+		var a=i*PI/3.0+0.3
+		var d=Vector2(cos(a),sin(a)*0.5)*34
+		draw_line(p-d,p+d,Color("#4a2e1a"),9,true)
+	# flames: three tongues that lick upward
+	for k in 3:
+		var w=30.0-k*8
+		var h=(78.0-k*18)*(1.0+0.12*sin(t*11+k*2))
+		var sway=sin(t*7+k)*6
+		var col=[Color("#e8481c"),Color("#ff9a2e"),Color("#ffe08a")][k]
+		draw_colored_polygon(PackedVector2Array([p+Vector2(-w,-4),p+Vector2(-w*0.5,-h*0.45),p+Vector2(sway,-h),p+Vector2(w*0.5,-h*0.5),p+Vector2(w,-4)]),col)
+	for i in 10:
+		var life=fposmod(t*0.9+i*0.137,1.0)
+		var sp=p+Vector2(sin(i*7.3+t)*26*life,-40-life*170)
+		draw_circle(sp,2.2*(1.0-life)+0.6,Color(1,0.8,0.35,1.0-life))
+
+func _draw_ambient()->void:
+	var view=Vector2(720,1280)/maxf(cam.zoom.x,0.01)
+	var o=cam.get_screen_center_position()-view*0.5
+	var night=G.is_night()
+	var se=G.season()
+	if night and se=="هاوین":
+		for i in 26:
+			var p=o+Vector2(fposmod(i*197.3+sin(t*0.4+i)*40,view.x),fposmod(i*311.7+cos(t*0.3+i*1.7)*50,view.y))
+			var a=0.35+0.45*sin(t*2.3+i*1.9)
+			_halo(p,Vector2(12,12),Color(0.85,1,0.45,a*0.5))
+			draw_circle(p,2.0,Color(0.95,1,0.6,a))
+	elif not night and se=="پاییز":
+		for i in 16:
+			var p=o+Vector2(fposmod(i*151.0+t*(22+i%5*4),view.x),fposmod(i*263.0+t*(38+i%3*9),view.y))
+			var r=t*2.0+i
+			var col=[Color("#c8642a"),Color("#d9a441"),Color("#8a3a1a")][i%3]
+			draw_set_transform(p,r,Vector2(1.0,0.55+0.4*sin(r)))
+			draw_colored_polygon(PackedVector2Array([Vector2(-7,0),Vector2(0,-4),Vector2(7,0),Vector2(0,4)]),col)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+	elif not night and se=="بەهار":
+		for i in 6:
+			var base=o+Vector2(fposmod(i*233.0+t*14,view.x),fposmod(i*389.0+sin(t*0.5+i)*60,view.y))
+			var p=base+Vector2(sin(t*1.7+i)*30,cos(t*2.3+i)*18)
+			var flap=absf(sin(t*14+i))
+			var col=[Color("#f6d27a"),Color("#ffffff"),Color("#f29a3d")][i%3]
+			draw_set_transform(p,0.0,Vector2(flap*0.8+0.2,1.0))
+			draw_circle(Vector2(-4,0),4,col)
+			draw_circle(Vector2(4,0),4,col)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+	if not night:
+		for b in birds:
+			var f=sin(t*9+b[2])
+			for k in 5:
+				var q=b[0]+Vector2(-k*18*signf(b[1].x),(abs(k-2)*-10)+k%2*3)
+				draw_polyline(PackedVector2Array([q+Vector2(-8,-4*f),q,q+Vector2(8,-4*f)]),Color(0.1,0.1,0.1,0.75),2.0,true)
+
+func _update_birds(delta:float)->void:
+	_bird_cd-=delta
+	var view=Vector2(720,1280)/maxf(cam.zoom.x,0.01)
+	var c=cam.get_screen_center_position()
+	if _bird_cd<=0.0 and zone.kind!="interior" and not G.is_night():
+		_bird_cd=randf_range(14.0,30.0)
+		var dir=1.0 if randf()<0.5 else -1.0
+		birds.append([c+Vector2(-dir*(view.x*0.5+80),randf_range(-view.y*0.4,view.y*0.1)),Vector2(dir*randf_range(60,90),randf_range(-12,6)),randf()*6.0])
+	for b in birds:
+		b[0]+=b[1]*delta
+	birds=birds.filter(func(b):return absf(b[0].x-c.x)<view.x)
 
 func _draw_player(ir:bool)->void:
 	var sc=1.15 if ir else 0.78

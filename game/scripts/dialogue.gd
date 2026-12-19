@@ -15,6 +15,7 @@ var box: VBoxContainer
 var next_btn: Button
 var choices_box: VBoxContainer
 var emblem: Control
+var figure: TextureRect
 var active = false
 var _typing = 0.0
 var _full = ""
@@ -47,6 +48,15 @@ func _ready() -> void:
 	shading.texture=night
 	shading.mouse_filter=MOUSE_FILTER_IGNORE
 	add_child(shading)
+	figure = TextureRect.new()
+	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	figure.position = Vector2(170, 250)
+	figure.size = Vector2(380, 532)
+	figure.pivot_offset = Vector2(190, 532)
+	figure.mouse_filter = MOUSE_FILTER_IGNORE
+	figure.visible = false
+	add_child(figure)
 	emblem = Control.new()
 	emblem.anchor_left = 0.5
 	emblem.anchor_right = 0.5
@@ -109,6 +119,7 @@ func _clear_portrait() -> void:
 	portrait.texture = null
 	portrait.visible = false
 	emblem.visible = false
+	figure.visible = false
 
 func _show_next() -> void:
 	sc.scroll_vertical=0
@@ -145,11 +156,14 @@ func _show_next() -> void:
 			create_tween().tween_property(portrait,"modulate:a",1.0,0.23)
 	elif ln.has("look") and preload("res://scripts/people.gd").portrait(ln.look) != null:
 		# residents without painted art speak through their 3D likeness
-		portrait.texture = preload("res://scripts/people.gd").portrait(ln.look)
-		portrait.visible = true
+		figure.texture = preload("res://scripts/people.gd").portrait(ln.look)
+		figure.visible = true
 		if not G.settings.reduced_motion:
-			portrait.modulate.a = 0.4
-			create_tween().tween_property(portrait, "modulate:a", 1.0, 0.23)
+			figure.modulate.a = 0.3
+			figure.scale = Vector2(0.94, 0.94)
+			var tw = create_tween().set_parallel()
+			tw.tween_property(figure, "modulate:a", 1.0, 0.25)
+			tw.tween_property(figure, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	elif sp != "" and ln.get("emblem", false):
 		emblem.visible = false
 		emblem.queue_redraw()

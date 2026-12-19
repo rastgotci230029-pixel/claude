@@ -130,6 +130,30 @@ func run(m) -> void:
 	await _wait(0.8)
 	await _snap("27_player_close")
 	w.zoom = 1.04
+	# Newroz evening in the home village
+	G.s.minutes = 19 * 60 + 15
+	main.go_zone({"kind": "village", "id": "V01", "sub": ""})
+	await _wait(2.5)
+	main.world.free_camera = main.world.fire_at - main.world.player_pos if main.world.fire_at != Vector2.INF else Vector2.ZERO
+	await _wait(1.5)
+	await _snap("28_newroz")
+	for o in main.world.objs:
+		if o.type == "res" and D.RES[o.rid].portrait == null:
+			main._talk(o)
+			break
+	await _wait(0.7)
+	main.dlg.text_lbl.visible_ratio = 1.0
+	await _snap("31_talk_3d_portrait")
+	main._close_dialog_for_test()
+	main.world.free_camera = Vector2.ZERO
+	G.s.minutes = 7 * 1440 + 11 * 60
+	main.go_zone({"kind": "village", "id": "V02", "sub": ""})
+	await _wait(3.0)
+	await _snap("29_summer_day")
+	G.s.minutes = 14 * 1440 + 11 * 60
+	main.go_zone({"kind": "village", "id": "V02", "sub": ""})
+	await _wait(3.0)
+	await _snap("30_autumn_leaves")
 	main._credits()
 	await _wait(9.5)
 	await _snap("23_credits")
