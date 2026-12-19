@@ -116,6 +116,20 @@ func run(m) -> void:
 	await _snap("25_rain")
 	main._close_overlays_for_test()
 	await _wait(0.3)
+	# villagers and animals up close
+	G.s.minutes = 10 * 60 + 20
+	main.go_zone({"kind": "village", "id": "V03", "sub": ""})
+	await _wait(1.0)
+	var w = main.world
+	if not w.critters.is_empty():
+		w.free_camera = w.critters[0].pos - w.player_pos
+		w.zoom = 1.6
+	await _wait(2.0)
+	await _snap("26_animals")
+	w.free_camera = Vector2.ZERO
+	await _wait(0.8)
+	await _snap("27_player_close")
+	w.zoom = 1.04
 	main._credits()
 	await _wait(9.5)
 	await _snap("23_credits")

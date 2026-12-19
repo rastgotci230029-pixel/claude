@@ -143,6 +143,13 @@ func _show_next() -> void:
 		if not G.settings.reduced_motion:
 			portrait.modulate.a=0.4
 			create_tween().tween_property(portrait,"modulate:a",1.0,0.23)
+	elif ln.has("look") and preload("res://scripts/people.gd").portrait(ln.look) != null:
+		# residents without painted art speak through their 3D likeness
+		portrait.texture = preload("res://scripts/people.gd").portrait(ln.look)
+		portrait.visible = true
+		if not G.settings.reduced_motion:
+			portrait.modulate.a = 0.4
+			create_tween().tween_property(portrait, "modulate:a", 1.0, 0.23)
 	elif sp != "" and ln.get("emblem", false):
 		emblem.visible = false
 		emblem.queue_redraw()

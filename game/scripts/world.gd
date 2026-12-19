@@ -45,6 +45,10 @@ var _day=-1
 var zoom=1.04
 var season=""
 const ThreadPath=preload("res://scripts/thread.gd")
+const People=preload("res://scripts/people.gd")
+var critters: Array = []       # wandering animals: {key,pos,home,to,wait,face,speed,rad}
+var res_face := {}             # resident id -> screen facing
+var walk_t := 0.0
 const ROOM={
 "bed":Vector2(70,600),"chest":Vector2(190,465),"window":Vector2(155,307),"mirror":Vector2(312,267),
 "kitchen":Vector2(472,350),"granny":Vector2(480,500),"kilim":Vector2(370,718),"hook":Vector2(596,337),"leave":Vector2(662,425)}
@@ -167,6 +171,90 @@ func load_zone(z: Dictionary, at := Vector2i(-1, -1), arrive_from := "") -> void
 	near_obj=null
 	near_changed.emit(null)
 	_update_near()
+	_spawn_critters()
+
+# ------------------------------------------------------------------ animals
+func _spawn_critters() -> void:
+	critters = []
+	res_face = {}
+	var r2 = RandomNumberGenerator.new()
+	r2.seed = hash(str(zone.get("id", "")) + "critters" + str(G.day()))
+	if zone.kind == "interior":
+		if zone.get("sub", "") == "home" and int(G.s.get("cat_suppers", 0)) >= 3:
+			critters.append({"key": "cat", "pos": Vector2(300, 790), "home": Vector2(330, 760), "to": Vector2(300, 790), "wait": 3.0, "face": Vector2(1, 0.5), "speed": 24.0, "rad": 70.0, "room": true, "walking": false})
+		return
+	if zone.kind != "village":
+		if zone.kind == "trail" and region == "N" and r2.randf() < 0.6:
+			_flock("sheep", 3 + r2.randi() % 3, r2, 28.0)
+		return
+	var shepherd = false
+	for rr in D.residents_of(zone.id):
+		if str(rr.role).contains("شوان") or str(rr.role).contains("تەویلە"):
+			shepherd = true
+	if G.hour() >= 6.0 and G.hour() < 20.5:
+		_flock("chicken", 2 + r2.randi() % 3, r2, 32.0)
+		if shepherd or region == "N" or r2.randf() < 0.35:
+			_flock("sheep", 3 + r2.randi() % 4, r2, 22.0)
+			if shepherd or r2.randf() < 0.5:
+				_flock("dog", 1, r2, 40.0)
+	if zone.id == "V01" and int(G.s.get("cat_suppers", 0)) >= 3:
+		_flock("cat", 1, r2, 24.0, _home_door())
+	elif r2.randf() < 0.4:
+		_flock("cat", 1, r2, 24.0)
+
+func _home_door() -> Vector2i:
+	for o in objs:
+		if o.type == "door":
+			return o.icell
+	return Vector2i(W / 2, H / 2)
+
+func _flock(key: String, n: int, r2: RandomNumberGenerator, speed: float, near := Vector2i(-1, -1)) -> void:
+	var anchor := near
+	if anchor.x < 0:
+		for _try in 40:
+			var c = Vector2i(r2.randi_range(2, W - 3), r2.randi_range(2, H - 3))
+			if inb(c) and not is_solid(c) and tile(c) in [T.GRASS, T.SNOW, T.SAND] and Vector2(c).distance_to(Vector2(player_cell)) > 3:
+				anchor = c
+				break
+	if anchor.x < 0:
+		return
+	for i in n:
+		var c2 = _free_near(anchor + Vector2i(r2.randi_range(-1, 1), r2.randi_range(-1, 1)), 3, false)
+		var p = cell_center(c2) + Vector2(r2.randf_range(-20, 20), r2.randf_range(-10, 10))
+		critters.append({"key": key, "pos": p, "home": cell_center(anchor), "to": p, "wait": r2.randf_range(0.5, 4.0), "face": Vector2(1 if r2.randf() < 0.5 else -1, 0.5), "speed": speed, "rad": 150.0 if key != "chicken" else 110.0, "walking": false})
+
+func _walkable_px(p: Vector2) -> bool:
+	var g = uniso(p)
+	var c = Vector2i(floori(g.x), floori(g.y))
+	return inb(c) and not is_solid(c) and tile(c) != T.WATER and c.x > 0 and c.y > 0 and c.x < W - 1 and c.y < H - 1
+
+func _update_critters(delta: float) -> void:
+	for c in critters:
+		if c.wait > 0.0:
+			c.wait -= delta
+			c.walking = false
+			if c.wait <= 0.0:
+				for _try in 6:
+					var to = c.home + Vector2(randf_range(-c.rad, c.rad), randf_range(-c.rad * 0.5, c.rad * 0.5))
+					if c.get("room", false) or _walkable_px(to):
+						c.to = to
+						break
+			continue
+		var d: Vector2 = c.to - c.pos
+		# everyone steps aside from the traveller
+		var away: Vector2 = c.pos - player_pos
+		if away.length() < 46.0 and not c.get("room", false):
+			c.to = c.pos + away.normalized() * 70.0
+			d = c.to - c.pos
+		var step = c.speed * delta * (1.6 if c.key == "chicken" and fmod(t, 0.6) < 0.3 else 1.0)
+		if d.length() <= step:
+			c.pos = c.to
+			c.wait = randf_range(1.5, 6.0)
+			c.walking = false
+		else:
+			c.face = d.normalized()
+			c.pos += c.face * step
+			c.walking = true
 
 func _default_spawn() -> Vector2i:
 	for o in objs:
@@ -866,6 +954,9 @@ func _process(delta: float) -> void:
 			facing = d.normalized()
 			player_pos += facing * step
 			bob_t += delta * 10.0
+	if not G.settings.reduced_motion:
+		_update_critters(delta)
+		walk_t += delta * (1.0 if path.size() > 0 else 0.0)
 	for p in prints:
 		p[2] -= delta * 0.5
 	prints = prints.filter(func(p): return p[2] > 0)
@@ -956,6 +1047,8 @@ func _draw()->void:
 				draw_dashed_line(prev,pt,Color("#ffd693"),3.0,9.0,true,true)
 			prev=pt
 		draw_arc(prev,16,0,TAU,24,D.HONEY,3,true)
+	for c in critters:
+		People.draw(self,c.key,c.pos,c.face,c.walking,t+c.home.x*0.01,1.15 if c.get("room",false) else 0.74)
 	for o in sorted_objs:
 		if not o.has("icell"):continue
 		var p=_hit_spot(o)
@@ -965,16 +1058,30 @@ func _draw()->void:
 			if current:
 				_target(p,o.label,true)
 			elif o.type=="granny":
-				UI.draw_speech_mark(self,p,t)
+				var gf=player_pos-p
+				People.draw(self,"granny",p+Vector2(0,52),gf.normalized() if gf.length()>10 else Vector2(0,1),false,t,1.15)
+				UI.draw_speech_mark(self,p-Vector2(0,120),t)
 			else:
 				UI.gem(self,p,10 if o.type!="leave" else 14,Color("#071e24cd"),Color("#ffe2ac"))
 				draw_circle(p,2.5,D.HONEY)
 			continue
 		if o.type=="res":
-			var k=["basket","tea_glass","bread","seed_pouch","rolling_pin","copper_bowl","wool","kettle"][int(D.RES[o.rid].n)%8]
-			_sprite(k,p+Vector2(0,56),47,Color("#ddc9aa"))
-			UI.draw_speech_mark(self,p,t+o.cell.x)
-			if dist<110 and not current:_tag(p-Vector2(0,54),o.label)
+			var feet=_position(o)+Vector2(0,10)
+			var look=People.look_for(D.RES[o.rid])
+			var face:Vector2=res_face.get(o.rid,Vector2(-1 if int(D.RES[o.rid].n)%2==0 else 1,0.5).normalized())
+			var to_player=player_pos-feet
+			var sleepy:bool=o.get("sleep",false)
+			if to_player.length()<300 and not sleepy:
+				face=face.lerp(to_player.normalized(),0.12).normalized()
+			res_face[o.rid]=face
+			People.draw(self,look,feet,face,false,t+o.cell.x*0.37,0.74,Color(0.78,0.78,0.86) if sleepy else Color.WHITE)
+			var top=feet-Vector2(0,People.head_height()+16)
+			if sleepy:
+				for i in 3:
+					draw_string(D.font_head,top+Vector2(8+i*9,-i*12-fposmod(t*8,10)),"z",HORIZONTAL_ALIGNMENT_LEFT,-1,16+i*4,Color(1,1,1,0.75-i*0.18))
+			else:
+				UI.draw_speech_mark(self,top,t+o.cell.x)
+			if dist<130 and not current:_tag(top-Vector2(0,40),o.label)
 		elif o.type=="pick":
 			_halo(p,Vector2(48,39),Color(1,0.83,0.42,0.43))
 			_sprite(D.item(o.item).art,p+Vector2(0,34+sin(t*2)*2),72)
@@ -999,7 +1106,19 @@ func _draw()->void:
 	if not ir and G.is_night():
 		_halo(player_pos,Vector2(155,135) if G.has("lantern") else Vector2(70,58),Color(1.0,0.6,0.18,0.43))
 	if free_camera.length()>80:draw_dashed_line(player_pos,cam.position,Color(D.HONEY,0.45),2.0,9.0)
-	UI.draw_knot(self,player_pos,facing,absf(sin(bob_t))*2 if path.size()>0 and not G.settings.reduced_motion else 0.0,0.88 if ir else 1.03)
+	_draw_player(ir)
+
+func _draw_player(ir:bool)->void:
+	var sc=1.15 if ir else 0.78
+	# a small orange knot ring at the feet keeps the traveller easy to find
+	draw_set_transform(player_pos,0.0,Vector2(1.0,0.45))
+	draw_arc(Vector2.ZERO,30.0*sc,0,TAU,36,Color(D.C_THREAD,0.85),3.0,true)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var moving=path.size()>0 and G.paused_count==0
+	People.draw(self,People.player_look(),player_pos,facing,moving,walk_t if moving else t,sc)
+	# the orange knot that leads the journey floats above the traveller
+	var bob=sin(t*2.6)*4.0
+	UI.draw_knot(self,player_pos-Vector2(0,People.head_height(sc)+34+bob),facing,0.0,0.46)
 
 func _target(p:Vector2,label:String,indoor:bool)->void:
 	_halo(p,Vector2(64,60),Color(1,0.65,0.12,0.35))

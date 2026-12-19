@@ -194,11 +194,11 @@ func ME(t: String) -> Dictionary:
 func R(rid: String, t: String) -> Dictionary:
 	var r: Dictionary = D.RES[rid]
 	var p = r.portrait
-	return {"s": r.name, "p": p if p != null else "", "t": t, "emblem": p == null}
+	return {"s": r.name, "p": p if p != null else "", "t": t, "emblem": p == null, "look": preload("res://scripts/people.gd").look_for(r)}
 
 func SP(name: String, t: String) -> Dictionary:
 	for r in D.residents:
-		if r.name==name and r.portrait!=null:return R(r.id,t)
+		if r.name==name:return R(r.id,t)
 	return {"s": name, "p": "", "t": t, "emblem": false}
 
 func choice(prompt: String, opts: Array) -> Dictionary:
