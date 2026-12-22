@@ -9,6 +9,7 @@ class Part:
 def ringmesh(P):
     """P (k rings, n, 3) closed in n -> V,F, uv metres"""
     k,n,_=P.shape; i=np.arange(k-1)[:,None]; j=np.arange(n)[None]; j2=(j+1)%n; F=np.stack([i*n+j,i*n+j2,(i+1)*n+j2,(i+1)*n+j],-1).reshape(-1,4); return P.reshape(-1,3),F
+PLEAT=0.
 def trousers(h,wide=1.,hem=.004):
     H=h.head; N1=44; N2=20; hz=H['upperleg01.R'][2]; yc=(H['upperleg01.R'][1]); zw=hz+.13; zc=hz-.17-.12*(wide-1)
     body=h.P[:NB]; tors=body[(np.abs(body[:,0])<.25)]
@@ -16,7 +17,7 @@ def trousers(h,wide=1.,hem=.004):
     th=np.linspace(0,2*np.pi,per,endpoint=False)          # 0 = front(-y), increasing to +x side (body left)
     zz=np.linspace(zw,zc,22); P=[]
     for z in zz:
-        q=tors[np.abs(tors[:,2]-z)<.03]; rx_=np.abs(q[:,0]).max(); y0,y1=q[:,1].min(),q[:,1].max(); t=smooth(zw-z,.02,.22); a=rx_+.014+.045*t*wide; b=(y1-y0)/2+.016+.050*t*wide; c=(y0+y1)/2; P.append(np.stack([a*np.sin(th),c-b*np.cos(th),np.full(per,z)],1))
+        q=tors[np.abs(tors[:,2]-z)<.03]; rx_=np.abs(q[:,0]).max(); y0,y1=q[:,1].min(),q[:,1].max(); t=smooth(zw-z,.02,.22); a=rx_+.014+.045*t*wide; b=(y1-y0)/2+.016+.050*t*wide; c=(y0+y1)/2; pl=1+PLEAT*smooth(zw-z,.03,.10)*np.cos(38*th+.6*np.sin(3*th)); P.append(np.stack([a*pl*np.sin(th),c-b*pl*np.cos(th),np.full(per,z)],1))
     P=np.array(P); v,f=ringmesh(P); V.append(v); F.append(f); s_=th*.17; j=np.tile(np.arange(per),21); i=np.repeat(np.arange(21),per); du=2*np.pi*.17/per; dv=(zw-zc)/21; U.append(np.stack([np.stack([j*du,i*dv],1),np.stack([(j+1)*du,i*dv],1),np.stack([(j+1)*du,(i+1)*dv],1),np.stack([j*du,(i+1)*dv],1)],1)); base=21*per; nv=len(v)
     fc=P[-1][0]; bc=P[-1][N1]; w=np.linspace(0,1,N2+2)[1:-1,None]; crotch=bc*(1-w)+fc*w; crotch[:,2]-=.02*np.sin(np.pi*w[:,0]); V.append(crotch); cid=np.arange(nv,nv+N2); nv+=N2
     cuff=[]
@@ -173,12 +174,13 @@ class Char:
     def path(s,p): return os.path.join(CA,f'{s.name}_{p}.pc2')
     def bake(s,only=None):
         import time; F0,F1=s.frames; PRE0=-36; fr=list(range(PRE0,F1+1)); Gs=[s.pose_at(f) for f in fr]; t0=time.time(); h=s.h; ids=np.arange(NB); body=[h.skin(g[1])[:NB] for g in Gs]; k0=fr.index(F0)
-        np.savez(os.path.join(CA,s.name+'_shoes.npz'),R=np.stack([s.rig.shoe(g[1],'R') for g in Gs[k0:]]),L=np.stack([s.rig.shoe(g[1],'L') for g in Gs[k0:]]),bR=[g[2]['R'] for g in Gs[k0:]],bL=[g[2]['L'] for g in Gs[k0:]],start=F0)
+        np.savez(os.path.join(CA,s.name+'_shoes.npz'),prop=np.stack([g[1][getattr(s,'propbone','root')] for g in Gs[k0:]]),R=np.stack([s.rig.shoe(g[1],'R') for g in Gs[k0:]]),L=np.stack([s.rig.shoe(g[1],'L') for g in Gs[k0:]]),bR=[g[2]['R'] for g in Gs[k0:]],bL=[g[2]['L'] for g in Gs[k0:]],start=F0)
         pc2(s.path('body'),body[k0:],F0)
         sc=reset(); sc.frame_start=PRE0; sc.frame_end=F1; tmp=os.path.join(CA,'_tmp_'+s.name); pc2(tmp+'_b.pc2',body,PRE0); bo=mesh('body',h.P[:NB],h.F); use_cache(bo,tmp+'_b.pc2',PRE0); c=bo.modifiers.new('C','COLLISION'); bo.collision.thickness_outer=.006; bo.collision.cloth_friction=12
         sims=[]
         for p in s.parts:
             if only and p.name not in only: continue
+            if getattr(p,'derive',None): continue
             X=[s.skinp(g[1],p.V,p.vid) for g in Gs]
             if p.sim is None: pc2(s.path(p.name),X[k0:],F0); continue
             pc2(tmp+f'_{p.name}.pc2',X,PRE0); o=mesh(p.name,X[0],p.F); vg=o.vertex_groups.new(name='pin')
@@ -193,19 +195,23 @@ class Char:
             A=np.stack(L_); 
             if len(A)>4: A[1:-1]=(A[:-2]+2*A[1:-1]+A[2:])/4*.5+A[1:-1]*.5   # light temporal smoothing
             pc2(s.path(p.name),A,F0)
+        for p in s.parts:
+            if getattr(p,'derive',None): src=rpc2(s.path(p.derive[0]))[0]; pc2(s.path(p.name),np.stack([p.derive[1](f_) for f_ in src]),F0)
         import glob; [os.remove(q) for q in glob.glob(tmp+'*')]; print('BAKED',s.name,'%.0fs'%(time.time()-t0),flush=True)
     def load(s,sc,mats,offset=(0,0,0),shoes=None,skin=None,tag=''):
         """mats: dict partmat->material. returns list of objects"""
         F0=s.frames[0]; out=[]; root=bpy.data.objects.new(s.name+tag,None); sc.collection.objects.link(root); root.location=offset
         for p in s.parts:
+            if getattr(p,'hidden',False): continue
             key=f'{s.name}_{p.name}'; 
             o=mesh(key+tag,p.V,p.F,[mats[p.mat]],uv=np.asarray(p.uv).reshape(-1,2),attrs=getattr(p,'attrs',None)); use_cache(o,s.path(p.name),F0); rest_attr(o,p.V); 
-            if p.sim is not None: m=o.modifiers.new('S','SUBSURF'); m.levels=m.render_levels=1
+            if p.sim is not None and p.name in('trousers','jacket','skirt','scarf','dasmal'): m=o.modifiers.new('S','SUBSURF'); m.levels=m.render_levels=1
             if p.name in('trousers','jacket','skirt','scarf','dasmal'): m=o.modifiers.new('T','SOLIDIFY'); m.thickness=.0022; m.offset=1
             o.parent=root; out.append(o)
         if skin:
             h=s.h; H=h.head; P=h.P; keep=np.zeros(len(P),bool); idx=np.arange(len(P)); keep[(idx<NB)&(P[:,2]>H['neck01'][2]-.02)&(np.abs(P[:,0])<.14)]=True
             for S in 'LR': w=H['wrist.'+S]; keep[(idx<NB)&(np.linalg.norm(P-w,axis=1)<.23)&(((P-w)@((H['lowerarm01.'+S]-w)/np.linalg.norm(H['lowerarm01.'+S]-w)))<.09)]=True
+            if s.kind[0]=='f': keep[(idx<NB)&(np.abs(P[:,0])>abs(H['upperarm01.L'][0])-.03)&(P[:,2]>.9)]=True
             sock=(idx<NB)&(P[:,2]<.24)&(P[:,2]>.035); 
             for nm,k,m,sb in(('skin',keep,skin,1),('sock',sock,mats['sock'],1)):
                 # keep full vertex list so the cache indices match, but only the wanted faces

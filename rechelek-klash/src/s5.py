@@ -22,10 +22,10 @@ def build(s):
         u=smooth(f,2,TOUCH)**.9; back=1-u; st=smooth(f,TOUCH+4,FR-8); jit=hand(f/FPS,21)*(.0016*back+.0004)
         mv=np.array([.030,-.075,-.205])*back+np.array([.002,.0,-.016])*st+jit[:3]; R=rv(np.array([-.22,.10,.16])*back+np.array([.03,0,.02])*st+jit[3:]*3); T=np.eye(4); T[:3,:3]=R; T[:3,3]=piv-R@piv+mv; key_mat(rig,Matrix(T),f)
         r.value=float(1-smooth(f,TOUCH-22,TOUCH)); r.keyframe_insert('value',frame=f); r2.value=float(st); r2.keyframe_insert('value',frame=f)
-        t=(f-TOUCH)/FPS; sw=0 if t<0 else math.exp(-1.5*t)*math.sin(6.2*t)*.030+.010*smooth(t,0,.3); hg[0].rotation_euler=(-.35*sw,.075+sw,0); hg[0].keyframe_insert('rotation_euler',frame=f)
-    dust(s,(0,-.35,1.45),(.7,.6,.8),130,.0003,FR,8,drift=(.004,.001,-.002)); c=camera(s,62,2.4); c.data.dof.aperture_blades=0; F0=np.array(P3)
+        t=(f-TOUCH)/FPS; sw=0 if t<0 else math.exp(-1.5*t)*math.sin(6.2*t)*.030+.010*smooth(t,0,.3); hg[0].rotation_euler=(-.35*sw,.05+sw,0); hg[0].keyframe_insert('rotation_euler',frame=f)
+    dust(s,(0,-.35,1.45),(.7,.6,.8),130,.0003,FR,8,drift=(.004,.001,-.002)); c=camera(s,50,2.2); c.data.dof.aperture_blades=0; F0=np.array(P3)
     for f in range(0,FR,3):
-        u=smooth(f/FR,-.1,1.1); n=hand(f/FPS,9); L0=np.array([.36,-.72,1.36])*(1-u)+np.array([.30,-.64,1.375])*u+n[:3]*.0035; T0=np.array([-.045,-.05,1.425])*(1-u)+np.array([-.035,-.05,1.435])*u+n[3:]*.0025; key_mat(c,look(L0,T0,.01*n[1]),f); c.data.dof.focus_distance=float(np.linalg.norm(L0-F0)); c.data.dof.keyframe_insert('focus_distance',frame=f)
+        u=smooth(f/FR,-.1,1.1); n=hand(f/FPS,9); L0=np.array([.33,-.72,1.385])*(1-u)+np.array([.27,-.655,1.40])*u+n[:3]*.0035; T0=np.array([.012,-.05,1.432])*(1-u)+np.array([.016,-.05,1.442])*u+n[3:]*.0025; key_mat(c,look(L0,T0,.01*n[1]),f); c.data.dof.focus_distance=float(np.linalg.norm(L0-F0)); c.data.dof.keyframe_insert('focus_distance',frame=f)
 def knit_sleeve(h,G):
     e=h.head['lowerarm01.R']; w=h.head['wrist.R']; d=(e-w)/np.linalg.norm(e-w); a=np.linspace(0,2*np.pi,160,endpoint=False); u=np.linspace(0,1,120); n=np.cross(d,[0,0,1.]); n/=np.linalg.norm(n); b=np.cross(d,n); U,A=np.meshgrid(u,a); cuff=smooth(U,.20,.26)
     r=.0245+.006*cuff+.012*U+.0012*(1-cuff)*np.sin(A*32)+.0030*cuff*np.sin(U*34+1.4*np.sin(A))*np.exp(-U)+.002*np.sin(3*A+5*U); P=w+d*(.028+U*.21)[...,None]+r[...,None]*(np.cos(A)[...,None]*n+np.sin(A)[...,None]*b); V,F,uv=grid(P,True); M=G['lowerarm01.R']; V=(M[:3,:3]@V.T).T+M[:3,3]

@@ -52,7 +52,7 @@ class NT:
         s.set(n,0,f); return n.outputs[0]
     def mix(s,f,a,b,mode='MIX'):
         n=s.n.new('ShaderNodeMix'); n.data_type='RGBA'; n.blend_type=mode; n.clamp_factor=True
-        s.set(n,0,f); s.set(n,6,a); s.set(n,7,b); return n.outputs[2]
+        g=lambda q:(q,q,q,1.) if isinstance(q,(int,float)) else q; s.set(n,0,f); s.set(n,6,g(a)); s.set(n,7,g(b)); return n.outputs[2]
     def noise(s,scale,vec=None,detail=4,rough=.55,dist=0.,ty='FBM'):
         n=s.n.new('ShaderNodeTexNoise'); 
         s.set(n,'Scale',scale); s.set(n,'Detail',detail); s.set(n,'Roughness',rough); s.set(n,'Distortion',dist)
@@ -179,3 +179,8 @@ def world_hdri(s,name,strength=1.,rot=0.,tint=(1,1,1)):
     im=bpy.data.images.load(os.path.join(ROOT,'assets/hdri',name)); 
     v=nt.map(nt.coord('Generated'),rot=(0,0,rot)); e=nt.new('ShaderNodeTexEnvironment',i={'Vector':v}); e.image=im
     c=nt.mix(1.,e.outputs[0],(*tint,1),'MULTIPLY'); bg=nt.new('ShaderNodeBackground',i={'Color':c,'Strength':strength}); o=nt.new('ShaderNodeOutputWorld'); nt.l.new(bg.outputs[0],o.inputs[0]); return nt
+
+def box(a,b):
+    (x0,y0,z0),(x1,y1,z1)=a,b; V=[(x0,y0,z0),(x1,y0,z0),(x1,y1,z0),(x0,y1,z0),(x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)]; return np.array(V,float),np.array([[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]])
+def rbox(name,a,b,m,r=.004,seg=3):
+    V,F=box(a,b); o=mesh(name,V,F,[m],smooth=False); x=o.modifiers.new('B','BEVEL'); x.width=r; x.segments=seg; o.modifiers.new('W','WEIGHTED_NORMAL'); return o

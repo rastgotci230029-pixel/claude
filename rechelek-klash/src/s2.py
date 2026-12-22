@@ -38,7 +38,7 @@ def build(s):
         if px<-.9 and px>-1.7 and 1.0<py<5.8 and rng.random()<.6: continue          # keep the lens corridor clear
         inst(s,tf[4 if abs(px)<.34 else rng.integers(5)],(px,py,float(H_(np.array(px),np.array(py)))),(rng.normal(0,.12),rng.normal(0,.12),rng.uniform(0,6.3)),rng.uniform(.65,1.3),'gr'); k+=1
     # the grandfather
-    shoe=klash.build('KlashSrc','path',seg=5,ns=5); shoe.location=(0,-60,-90); mats=dict(shal=shal_mat('ShalElder',(.034,.029,.029),(.066,.057,.055),(.016,.013,.013),.0062),sash=wrap_mat('SashOlive',(.20,.17,.045),(.105,.088,.022),.017),turban=wrap_mat('TurbanOlive',(.120,.115,.024),(.016,.015,.022),.078),sock=sock_mat('WoolSock',(.20,.165,.125)),felt=felt_mat('Pastak'))
+    shoe=klash.build('KlashSrc','path',lod='mid'); shoe.location=(0,-60,-90); mats=dict(shal=shal_mat('ShalElder',(.034,.029,.029),(.066,.057,.055),(.016,.013,.013),.0062),sash=wrap_mat('SashOlive',(.20,.17,.045),(.105,.088,.022),.017),turban=wrap_mat('TurbanOlive',(.120,.115,.024),(.016,.015,.022),.078),sock=sock_mat('WoolSock',(.20,.165,.125)),felt=felt_mat('Pastak'))
     if not os.environ.get('NOCHAR'): CH['elder']().load(s,mats,shoes=shoe,skin=skin_mat('ElderSkin','skin_old_caucasian_male.jpg',.8,(.80,.64,.52),.0))
     # light
     sky(s,SUN,((.62,.42,.30),(.30,.36,.47),(.085,.15,.29),(1.,.62,.30),(.95,.62,.46)),.62,1.35,1.0,3.3); sunlamp(s,SUN,5.2,(1,.66,.38),1.4); sunlamp(s,np.array([-.55,-.62,.56]),.85,(.80,.86,1.),50)

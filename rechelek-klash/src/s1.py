@@ -10,7 +10,7 @@ def sleeve(h,G,S,m,seed=0,start=.045,ln=.24,r0=.036,r1=.058):
     M=G['lowerarm01.'+S]; V=(M[:3,:3]@V.T).T+M[:3,3]; o=mesh('Sleeve'+S,V,F,[m],uv=uv); x=o.modifiers.new('S','SOLIDIFY'); x.thickness=.0025; return o
 def build(s,quick=False):
     s.frame_start=0; s.frame_end=FR-1
-    PART=(.118,1.35); k=klash.build('Klash','new',fuzz=14000,flex=False,part=PART,seg=8,ns=8)
+    PART=(.118,1.35); k=klash.build('Klash','new',fuzz=26000,flex=False,part=PART)
     tilt=Matrix.Translation((0,0,.055))@Matrix.Rotation(math.radians(9),4,'X'); k.matrix_world=tilt; TM=np.array(tilt)
     W_=lambda p:(TM@np.r_[p,1])[:3]; D_=lambda d:TM[:3,:3]@np.asarray(d,float)
     h=OLD(); sk=skin_mat('OldSkin','skin_old_caucasian_male.jpg',1.,(.80,.66,.54)); wool=shal_mat('ShalSleeve')

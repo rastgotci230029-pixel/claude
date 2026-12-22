@@ -97,12 +97,12 @@ def govend(rig,f,D=.62,amp=1.,ph=0.,lead=False):
         e=np.mean([[np.interp(np.clip(c+d,0,6),K[:,0],K[:,j]) for j in range(1,6)] for d in(-.07,-.035,0,.035,.07)],0); x,yy,z,pit,bd=e; pit=math.radians(pit); base=np.array([X+x,yy*amp,z*amp]); 
         rel=np.array([0,.052,SOLE]) if pit>=0 else np.array([0,-.115,SOLE]); anc=base+(np.array([0,-.052,0]) if pit>=0 else np.array([0,.115,0])); yaw=rz((-.16 if S=='R' else .16)); pos=anc+yaw@(rx(pit)@rel); legs[S]=(pos,yaw@rx(pit)@FD(rig,S),yaw@np.array([0,1.,0])); bend[S]=float(bd)
     leg=np.linalg.norm(rig.hip['R']-rig.knee['R'])+np.linalg.norm(rig.knee['R']-rig.ank['R']); mid=(np.interp(c,[0,.9,1.9,2.9,4.4,6],[0,.11,.20,.26,.30,.30]))
-    bo=-.030*abs(math.sin(math.pi*c))**1.4+.012*math.cos(2*math.pi*c); kick=math.exp(-((c-3.5)/.35)**2)+math.exp(-((c-5.5)/.35)**2); hz=SOLE+leg*.962+bo*amp; px=X+mid
-    R=rx(-.05+.09*kick)@rz(.05*math.sin(math.pi*c))@rot([0,1,0],.03*math.sin(math.pi*c))@TURN; hc=(rig.hip['R']+rig.hip['L'])/2; M=np.eye(4); M[:3,:3]=R; M[:3,3]=np.array([px,-.01-.03*kick,hz])-R@hc
+    bo=-.036*abs(math.sin(math.pi*c))**1.4+.014*math.cos(2*math.pi*c); kick=math.exp(-((c-3.5)/.35)**2)+math.exp(-((c-5.5)/.35)**2); hz=SOLE+leg*.962+bo*amp; px=X+mid
+    R=rx(-.045+.10*kick)@rz(-.10+.06*math.sin(math.pi*c))@rot([0,1,0],.03*math.sin(math.pi*c))@TURN; hc=(rig.hip['R']+rig.hip['L'])/2; M=np.eye(4); M[:3,:3]=R; M[:3,3]=np.array([px,-.01-.03*kick,hz])-R@hc
     sp={'spine04':rx(.03),'spine02':rx(.03-.03*kick),'neck01':rx(.05),'head':rx(-.04+.05*math.sin(2*math.pi*c+.7))@rz(.10*math.sin(math.pi*c/3))}; G=rig.h.fk(sp,M); arms={}; hb=.028*math.sin(2*math.pi*c-.5)
     cx_=X+T*c/6
     for S in 'RL':
-        q=1 if S=='R' else -1; arms[S]=(np.array([cx_+q*(D/2-.022),.12,1.02+hb+HSH]),np.array([q*.5,-.7,-.8]),None)
+        q=1 if S=='R' else -1; arms[S]=(np.array([cx_+q*(D/2-.022),.13+.05*kick,1.00+1.5*hb+.03*kick+HSH]),np.array([q*.5,-.7,-.8]),None)
     if lead:
         w=2*math.pi*c/2.; arms['R']=(np.array([cx_+.36+.10*math.cos(w),.16+.05*math.sin(w),1.74+.09*math.sin(w)]),np.array([.9,-.4,-.5]),None)
     pose,G=rig.solve(M,sp,legs,arms,extra=HAND(rig)); return pose,G,bend
@@ -119,3 +119,24 @@ def WHAND(rig):
         rig._wh={}
         for S in 'LR': rig._wh.update(rig.h.fingers(S,{2:(16,24,14),3:(22,28,16),4:(26,30,18),5:(28,30,18)}))
     return rig._wh
+
+# ---------------- musicians and guests -----------------
+def _stand(rig,f,bob=.012,sway=.02,wid=.13,yaw=0.,lean=0.,ph=0.):
+    c=(f+ph)/BEAT; leg=np.linalg.norm(rig.hip['R']-rig.knee['R'])+np.linalg.norm(rig.knee['R']-rig.ank['R']); hz=SOLE+leg*.975-bob*abs(math.sin(math.pi*c)); hx=sway*math.sin(math.pi*c/2); R=rx(-.03-lean)@rz(.04*math.sin(math.pi*c/2)+yaw)@TURN; hc=(rig.hip['R']+rig.hip['L'])/2; M=np.eye(4); M[:3,:3]=R; M[:3,3]=np.array([hx,0,hz])-R@hc
+    legs={S:(np.array([(1 if S=='R' else -1)*wid,.02 if S=='R' else -.03,SOLE]),rz(-.22 if S=='R' else .22)@FD(rig,S),np.array([.25*(1 if S=='R' else -1),1.,0])) for S in 'RL'}; return c,M,legs
+def drummer(rig,f):
+    """dohol: heavy stick (right) on every beat, thin switch (left) on the off-beats"""
+    c,M,legs=_stand(rig,f,.020,.035,.17); u=c%1; hit=math.exp(-((min(u,1-u))/.10)**2); o=(c+.5)%1; tik=max(math.exp(-(min(o,1-o)/.07)**2),.8*math.exp(-(min((c+.25)%1,1-(c+.25)%1)/.06)**2)*(int(c)%2)); sp={'spine04':rx(-.05),'spine02':rz(.05*math.sin(math.pi*c)),'head':rx(.05*math.sin(2*math.pi*c)-.10)@rz(.18*math.sin(math.pi*c/4))}; b=M[:3,3]*0; hx=.035*math.sin(math.pi*c/2)
+    arms={'R':(np.array([hx+.40+.16*(1-hit),.30,1.02+.20*(1-hit)]),np.array([.9,-.6,-.2]),None),'L':(np.array([hx-.37-.05*(1-tik),.30,1.06+.05*(1-tik)]),np.array([-.8,-.6,-.4]),None)}; p,G=rig.solve(M,sp,legs,arms,extra=HAND(rig)); return p,G,{'R':0.,'L':0.}
+def piper(rig,f):
+    """zurna: both hands on the pipe held out from the mouth, body swaying"""
+    c,M,legs=_stand(rig,f,.016,.05,.15); sp={'spine04':rx(.06),'spine02':rz(.10*math.sin(math.pi*c/2)),'neck01':rx(-.05),'head':rx(-.12+.05*math.sin(math.pi*c))}; G=rig.h.fk(sp,M); m=(G['head']@np.r_[mouth_pos(rig),1])[:3]; ax=G['head'][:3,:3]@np.array([0,-.86,-.50]); arms={}
+    for S,d in(('L',.10),('R',.20)): q=1 if S=='R' else -1; arms[S]=(m+ax*d+np.array([q*.055,-.075,-.035+.006*math.sin(2*math.pi*c*2+q)]),np.array([q*.9,-.2,-.8]),None)
+    p,G=rig.solve(M,sp,legs,arms,extra=HAND(rig)); return p,G,{'R':0.,'L':0.}
+def mouth_pos(rig):
+    P=rig.h.P[:NB]; H=rig.h.head['head']; q=P[(np.abs(P[:,0])<.012)&(P[:,2]>H[2]-.02)&(P[:,2]<H[2]+.09)]; k=np.argmin(q[:,1]); return np.array([0,q[k,1]+.006,q[k,2]-.045])
+def clap(rig,f,ph=0.,hz_=1.18):
+    c,M,legs=_stand(rig,f,.014,.022,.12,ph=ph); u=c%1; op=.5-.5*math.cos(2*math.pi*u); op=op**.7; sp={'spine02':rx(.03),'neck01':rx(.03),'head':rz(.12*math.sin(math.pi*c/3+ph))@rx(.03*math.sin(2*math.pi*c))}; arms={S:(np.array([(1 if S=='R' else -1)*(.055+.12*op),.30,hz_+(.02 if S=='R' else -.01)]),np.array([(1 if S=='R' else -1)*.9,-.5,-.7]),None) for S in 'RL'}; p,G=rig.solve(M,sp,legs,arms,extra=WHAND(rig)); return p,G,{'R':0.,'L':0.}
+def sit(rig,f,ph=0.,seat=.43):
+    c=(f+ph)/BEAT; hz=seat+.105; R=rx(.06)@rz(.03*math.sin(math.pi*c/2))@TURN; hc=(rig.hip['R']+rig.hip['L'])/2; M=np.eye(4); M[:3,:3]=R; M[:3,3]=np.array([0,0,hz])-R@hc; legs={S:(np.array([(1 if S=='R' else -1)*.13,.46 if S=='R' else .40,SOLE]),rz(-.15 if S=='R' else .15)@FD(rig,S),np.array([.12*(1 if S=='R' else -1),.6,1.])) for S in 'RL'}; u=c%1; op=(.5-.5*math.cos(2*math.pi*u))**.7; sp={'spine04':rx(-.10),'spine02':rx(-.05),'head':rz(.15*math.sin(math.pi*c/4+ph))}
+    arms={S:(np.array([(1 if S=='R' else -1)*(.05+.09*op),.34,hz+.30]),np.array([(1 if S=='R' else -1)*.9,-.4,-.7]),None) for S in 'RL'}; p,G=rig.solve(M,sp,legs,arms,extra=WHAND(rig)); return p,G,{'R':0.,'L':0.}
