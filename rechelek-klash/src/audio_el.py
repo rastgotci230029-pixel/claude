@@ -34,7 +34,7 @@ for n in range(12):
 fol+=A.fo[:N]*np.interp(np.arange(N)/SR,[0,4.9,5,10.9,11,17,17.1,30],[.16,.16,.16,.16,.45,.45,.5,.5])[:,None]
 amb=A.amb.b[:N]*1.5
 for nm,t0,t1,lv in(('sfx_wedding.mp3',11.,17.1,-24),('sfx_city.mp3',17.,26.5,-34)):
-    if os.path.exists(E+nm): x=load(nm)[:int((t1-t0)*SR)]; put(amb,fade(x,.15,.25),t0,dB(lv)/rms(x)); print('using',nm)
+    if os.path.exists(E+nm): x=load(nm)[int(1.0*SR):int((1.0+t1-t0)*SR)]; amb[int(t0*SR):int(t1*SR)]*=.12; put(amb,fade(x,.15,.25),t0,dB(lv)/rms(x)); print('using',nm)
 # --- duck music under the voice
 en=sm(np.abs(vo).max(1),.3); du=1-.60*np.clip(en/.035,0,1); du=sm(du,.2)[:,None]
 mix=mus*.95*du+vo*1.18+fol*.95*(.45+.55*du)+amb*(.6+.4*du); mix=np.stack([A.hp(mix[:,i],30) for i in(0,1)],1); k=int(.7*SR); mix[-k:]*=np.cos(np.linspace(0,np.pi/2,k))[:,None]; mix/=np.abs(mix).max(); mix=np.tanh(mix*1.35)/np.tanh(1.35)*.85

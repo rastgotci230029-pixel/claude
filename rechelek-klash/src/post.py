@@ -6,7 +6,7 @@ R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH=[('1',150),('2',180),('3',180),('4',180),('5',105),('6',105)]
 G={ # lift(rgb) gamma gain(rgb) sat bloom vignette rays
 '1':dict(gain=(1.10,1.0,.90),gam=.93,sat=1.04,bloom=.30,vig=.34,con=1.10),
-'2':dict(gain=(1.05,1.0,.95),gam=.95,sat=1.10,bloom=.24,vig=.24,con=1.12,ray=.55,rc=(1.,.74,.48)),
+'2':dict(gain=(1.05,1.0,.95),gam=.95,sat=1.10,bloom=.24,vig=.24,con=1.13,ray=.36,rc=(1.,.74,.48)),
 '3':dict(gain=(1.06,.99,.92),gam=.93,sat=1.10,bloom=.26,vig=.28,con=1.12,ray=.60,rc=(1.,.58,.28)),
 '4':dict(gain=(1.05,1.0,.95),gam=.94,sat=1.05,bloom=.26,vig=.30,con=1.10),
 '5':dict(gain=(1.06,1.0,.95),gam=.92,sat=1.05,bloom=.20,vig=.28,con=1.10),
