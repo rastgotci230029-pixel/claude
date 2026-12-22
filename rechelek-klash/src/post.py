@@ -7,7 +7,7 @@ SH=[('1',150),('2',180),('3',180),('4',180),('5',105),('6',105)]
 G={ # lift(rgb) gamma gain(rgb) sat bloom vignette rays
 '1':dict(gain=(1.10,1.0,.90),gam=.93,sat=1.04,bloom=.30,vig=.34,con=1.10),
 '2':dict(gain=(1.05,1.0,.95),gam=.95,sat=1.10,bloom=.24,vig=.24,con=1.13,ray=.36,rc=(1.,.74,.48)),
-'3':dict(gain=(1.06,.99,.92),gam=.93,sat=1.10,bloom=.26,vig=.28,con=1.12,ray=.60,rc=(1.,.58,.28)),
+'3':dict(gain=(1.06,.99,.92),gam=.93,sat=1.10,bloom=.26,vig=.28,con=1.12,ray=.24,rc=(1.,.50,.22)),
 '4':dict(gain=(1.05,1.0,.95),gam=.94,sat=1.05,bloom=.26,vig=.30,con=1.10),
 '5':dict(gain=(1.06,1.0,.95),gam=.92,sat=1.05,bloom=.20,vig=.28,con=1.10),
 '6':dict(gain=(1,1,1),gam=1.,sat=1.,bloom=.16,vig=.0,con=1.)}
@@ -26,7 +26,7 @@ def grade(im,sh,f,H,W,rng,sun=None):
         sx,sy=sun[0]*lo.shape[1],(1-sun[1])*lo.shape[0]; lum=lo.max(-1,keepdims=True); br=np.clip(lum-.42,0,None)/.58; r=rays(br*np.array(g['rc'],np.float32),sx,sy); r=gaussian_filter(r,(1.5,1.5,0)); lo_r=r*g['ray']
     else: lo_r=0
     br=np.clip(lo-.55,0,None); q=s*4/k; B=.55*gaussian_filter(br,(5*q,5*q,0))+.30*gaussian_filter(br,(16*q,16*q,0))+.25*gaussian_filter(br,(46*q,46*q,0))*np.array([1.25,.95,.65]); lin=lin+up(B*g['bloom']*2.2+lo_r,H,W)
-    x=np.clip(lin,0,None)**(1/2.2); x=np.where(x>.82,.82+.18*np.tanh((x-.82)/.18),x)
+    x=np.clip(lin,0,None)**(1/2.2); mx=x.max(-1,keepdims=True); mc=np.where(mx>.80,.80+.195*np.tanh((mx-.80)/.30),mx); x=x*(mc/np.maximum(mx,1e-4)); x=x+(mc-x)*np.clip((mx-1.05)*.55,0,.45)   # hue-preserving highlight roll-off
     x=x*np.array(g['gain'],np.float32); x=np.clip(x,0,1)**g['gam']; x=np.clip((x-.42)*g['con']+.42,0,1); x=x*(1-.06*0)+0
     l=(x@np.array([.2126,.7152,.0722],np.float32))[...,None]; x=l+(x-l)*g['sat']; x=x+(np.array([-.006,.002,.014])*(1-l)**3 if sh!='6' else 0)
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); d=np.sqrt(((xx/W-.5)*1.05)**2+((yy/H-.5)*1.15)**2); x=x*(1-g['vig']*np.clip((d-.28)/.45,0,1)[...,None]**1.6)

@@ -63,4 +63,4 @@ def build(s):
     c=camera(s,32,2.8)
     for f in range(0,FR,3):
         u=smooth(f/FR,.30,.97); n=hand(f/FPS,31)*(1-.65*u); dx=.30*f/90.; bob=.010*math.sin(2*math.pi*f/BEAT)*(1-u); L0=np.array([-.42+dx,-1.18,.135+bob])*(1-u)+np.array([.10+dx*.8,-4.55,1.22])*u+n[:3]*.008; T0=np.array([.13+dx,.05,.155])*(1-u)+np.array([.0+dx*.8,.3,1.02])*u+n[3:]*.006; key_mat(c,look(L0,T0,.010*n[1]),f); c.data.dof.focus_distance=float(np.linalg.norm(L0-(np.array([.12+dx,0,.1])*(1-u)+np.array([dx,0,.9])*u))); c.data.dof.keyframe_insert('focus_distance',frame=f)
-    s.view_settings.exposure=.45; s.render.use_motion_blur=True; s.render.motion_blur_shutter=.45; sunpos(s,c,SUN,range(0,FR),os.path.join(ROOT,'work','sun_s3.json'))
+    s.view_settings.exposure=.28; s.render.use_motion_blur=True; s.render.motion_blur_shutter=.45; sunpos(s,c,SUN,range(0,FR),os.path.join(ROOT,'work','sun_s3.json'))
