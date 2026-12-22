@@ -11,8 +11,8 @@ def reset():
 
 def setup_render(s,w=1080,h=1920,pct=100,spp=32,vol=False,look='AgX - Medium High Contrast',exposure=0.,bounces=3):
     r=s.render; r.engine='CYCLES'; r.resolution_x=w; r.resolution_y=h; r.resolution_percentage=pct
-    c=s.cycles; c.device='CPU'; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=0.03; c.adaptive_min_samples=max(4,spp//4)
-    c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='FAST'
+    c=s.cycles; c.device='CPU'; c.samples=spp; c.use_adaptive_sampling=True; c.adaptive_threshold=0.02; c.adaptive_min_samples=max(5,spp//2)
+    c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.denoising_input_passes='RGB_ALBEDO_NORMAL'; c.denoising_prefilter='ACCURATE'
     c.max_bounces=bounces; c.diffuse_bounces=1; c.glossy_bounces=1; c.transmission_bounces=bounces; c.transparent_max_bounces=32; c.volume_bounces=0
     c.caustics_reflective=False; c.caustics_refractive=False; c.sample_clamp_indirect=3.; c.sample_clamp_direct=0
     c.use_light_tree=False

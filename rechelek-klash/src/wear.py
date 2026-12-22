@@ -146,6 +146,12 @@ def dasmal(h,S='R'):
     """handkerchief waved by the line leader"""
     t=h.tail['finger2-3.'+S]; n=26; u=np.linspace(0,.30,n); X,Z=np.meshgrid(u,u,indexing='ij'); P=np.stack([t[0]-X*.7-.0,t[1]-X*.1+0*X,t[2]-Z-.35*X*0],-1); P[...,0]+=.01*np.sin(Z*30); V,F,U=grid(P); pin=np.zeros((n,n)); pin[:4,:4]=1; return V,F,U.reshape(-1,4,2)*.3,pin.ravel()
 # ------------ character -------------
+def half_hair(pc,F,U,K=15,step=2,gain=1.7):
+    """every second strand, a little wider: same coverage for half the memory"""
+    q=pc.replace('_hair.pc2','_hairlo.pc2'); k2=2*K
+    if not os.path.exists(q):
+        A,st=rpc2(pc); n=A.shape[1]//k2; A=np.asarray(A).reshape(len(A),n,K,2,3)[:,::step].astype(np.float32); c=A.mean(3,keepdims=True); A=c+(A-c)*gain; pc2(q,A.reshape(len(A),-1,3),st)
+    A,_=rpc2(q); n2=A.shape[1]//k2; f=n2*(K-1); return np.array(A[0],dtype=float),F[:f],U.reshape(-1,(K-1),4,2)[::step].reshape(-1,4,2)[:f],q
 class Char:
     def __init__(s,name,human,motion,kind,frames,sub=.0):
         s.name=name; s.h=human; s.rig=Rig(human); s.mo=motion; s.kind=kind; s.frames=frames; h=human; P=[]
@@ -198,37 +204,49 @@ class Char:
         for p in s.parts:
             if getattr(p,'derive',None): src=rpc2(s.path(p.derive[0]))[0]; pc2(s.path(p.name),np.stack([p.derive[1](f_) for f_ in src]),F0)
         import glob; [os.remove(q) for q in glob.glob(tmp+'*')]; print('BAKED',s.name,'%.0fs'%(time.time()-t0),flush=True)
-    def load(s,sc,mats,offset=(0,0,0),shoes=None,skin=None,tag=''):
-        """mats: dict partmat->material. returns list of objects"""
+    def fit(s,S):
+        """place and size the klash on this person's foot: heel 6 mm inside the back edge, toes clear of the tip"""
+        import klash; P=s.h.P; M=s.rig.shoe(s.h.fk({},np.eye(4)),S); w=(np.arange(len(P))<NB)&(P[:,0]*np.sign(M[0,3])>0)&(P[:,2]<.24); q=(np.linalg.inv(M)@np.c_[P[w],np.ones(w.sum())].T).T[:,:3]; lo=q[q[:,2]<.075]; y0,y1=lo[:,1].min(),lo[:,1].max(); k=float(np.clip((y1-y0+.013)/klash.L,.93,1.06)); dy=y0-.006; return dict(k=k,dy=float(dy),L=(q-[0,dy,0])/k,w=w)
+    def load(s,sc,mats,offset=(0,0,0),shoes=None,skin=None,tag='',lite=False):
+        """mats: dict partmat->material. returns list of objects. lite: far characters (no subdivision, half the hair, shared shoes, no deform blur)"""
         F0=s.frames[0]; out=[]; root=bpy.data.objects.new(s.name+tag,None); sc.collection.objects.link(root); root.location=offset
         for p in s.parts:
             if getattr(p,'hidden',False): continue
             key=f'{s.name}_{p.name}'; 
-            o=mesh(key+tag,p.V,p.F,[mats[p.mat]],uv=np.asarray(p.uv).reshape(-1,2),attrs=getattr(p,'attrs',None)); use_cache(o,s.path(p.name),F0); rest_attr(o,p.V); 
-            if p.sim is not None and p.name in('trousers','jacket','skirt','scarf','dasmal'): m=o.modifiers.new('S','SUBSURF'); m.levels=m.render_levels=1
+            V_,F_,U_,pc=p.V,p.F,np.asarray(p.uv).reshape(-1,4,2),s.path(p.name)
+            if lite and p.name=='hair': V_,F_,U_,pc=half_hair(pc,F_,U_)
+            o=mesh(key+tag,V_,F_,[mats[p.mat]],uv=U_.reshape(-1,2),attrs=getattr(p,'attrs',None)); use_cache(o,pc,F0); rest_attr(o,V_)
+            if not lite and p.sim is not None and p.name in('trousers','jacket','skirt','scarf','dasmal'): m=o.modifiers.new('S','SUBSURF'); m.levels=m.render_levels=1
             if p.name in('trousers','jacket','skirt','scarf','dasmal'): m=o.modifiers.new('T','SOLIDIFY'); m.thickness=.0022; m.offset=1
             o.parent=root; out.append(o)
         if skin:
             h=s.h; H=h.head; P=h.P; keep=np.zeros(len(P),bool); idx=np.arange(len(P)); keep[(idx<NB)&(P[:,2]>H['neck01'][2]-.02)&(np.abs(P[:,0])<.14)]=True
             for S in 'LR': w=H['wrist.'+S]; keep[(idx<NB)&(np.linalg.norm(P-w,axis=1)<.23)&(((P-w)@((H['lowerarm01.'+S]-w)/np.linalg.norm(H['lowerarm01.'+S]-w)))<.09)]=True
             if s.kind[0]=='f': keep[(idx<NB)&(np.abs(P[:,0])>abs(H['upperarm01.L'][0])-.03)&(P[:,2]>.9)]=True
-            sock=(idx<NB)&(P[:,2]<.24)&(P[:,2]>.035); 
+            sock=(idx<NB)&(P[:,2]<.24)&(P[:,2]>.035)
+            if shoes:                      # drop what the shoe covers: everything more than 1 cm under the mouth line, and all of the toes
+                import klash
+                for S in 'RL': fit=s.fit(S); q=fit['L']; k=fit['w']; y=np.clip(q[:,1],0,klash.L-1e-3); inside=(q[:,2]-klash.Z0-klash.spring(y)<klash.edge(y)-.010)|(q[:,1]>klash.YO-.004); j=np.nonzero(k)[0]; sock[j[inside]]=False
             for nm,k,m,sb in(('skin',keep,skin,1),('sock',sock,mats['sock'],1)):
                 # keep full vertex list so the cache indices match, but only the wanted faces
                 F=h.F[k[h.F].all(1)]; U=h.U[k[h.F].all(1)]; o=mesh(f'{s.name}_{nm}{tag}',P[:NB],F,[m],uv=U.reshape(-1,2)); a=o.data.attributes.new('rest','FLOAT_VECTOR','POINT'); a.data.foreach_set('vector',P[:NB].astype(np.float32).ravel())
                 for q in('knk','along','back'): o.data.attributes.new(q,'FLOAT','POINT')
                 use_cache(o,s.path('body'),F0); 
                 if nm=='sock': 
-                    d=o.modifiers.new('D','DISPLACE'); d.strength=.004; d.mid_level=0
-                m2=o.modifiers.new('S','SUBSURF'); m2.levels=m2.render_levels=sb; o.parent=root; out.append(o)
+                    d=o.modifiers.new('D','DISPLACE'); d.strength=.0012; d.mid_level=0
+                o.parent=root; out.append(o)
+                if not lite: m2=o.modifiers.new('S','SUBSURF'); m2.levels=m2.render_levels=sb
         if shoes:
-            Z=np.load(os.path.join(CA,s.name+'_shoes.npz'))
+            FT={S:s.fit(S) for S in 'RL'}; Z=np.load(os.path.join(CA,s.name+'_shoes.npz'))
             for S in 'RL':
-                o=bpy.data.objects.new(f'{s.name}_klash{S}{tag}',shoes.data.copy()); sc.collection.objects.link(o); o.parent=root; kb=o.data.shape_keys.key_blocks['bend']; sx=1 if S=='R' else -1
-                o.rotation_mode='QUATERNION'; o.scale=(sx,1,1); pq=None
+                o=bpy.data.objects.new(f'{s.name}_klash{S}{tag}',shoes.data if lite else shoes.data.copy()); sc.collection.objects.link(o); o.parent=root; kb=o.data.shape_keys.key_blocks['bend']; sx=1 if S=='R' else -1
+                kf=FT[S]['k']; TF=Matrix.Translation((0,FT[S]['dy'],0)); o.rotation_mode='QUATERNION'; o.scale=(sx*kf,kf,kf); pq=None
                 for i in range(len(Z['R'])):
-                    f=F0+i; l,q,_=(Matrix(Z[S][i])@Matrix.Scale(sx,4,(1,0,0))).decompose()
+                    f=F0+i; l,q,_=(Matrix(Z[S][i])@TF@Matrix.Scale(sx,4,(1,0,0))).decompose()
                     if pq is not None and pq.dot(q)<0: q=-q
-                    pq=q; o.location=l; o.rotation_quaternion=q; o.keyframe_insert('location',frame=f); o.keyframe_insert('rotation_quaternion',frame=f); kb.value=float(Z['b'+S][i]); kb.keyframe_insert('value',frame=f)
+                    pq=q; o.location=l; o.rotation_quaternion=q; o.keyframe_insert('location',frame=f); o.keyframe_insert('rotation_quaternion',frame=f)
+                    if not lite: kb.value=float(Z['b'+S][i]); kb.keyframe_insert('value',frame=f)
                 out.append(o)
+        if lite:
+            for o in out: o.cycles.use_deform_motion=False
         return out

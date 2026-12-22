@@ -56,6 +56,7 @@ class Weave:
         s.add(p[k],(q-q0)[k],N[k],scale)
     def build(s):
         P,T,B,N=[np.vstack(q) for q in(s.P,s.T,s.B,s.N)]; S=np.concatenate(s.S); n=len(P); r=s.rng; V,F,U=proto(s.row,s.col,s.seg,s.ns); rot=r.normal(0,.11,n)[:,None]; T2=T*np.cos(rot)+B*np.sin(rot); B2=B*np.cos(rot)-T*np.sin(rot); q=(S*r.normal(1,.055,n))[:,None]; P=P+N*r.normal(0,.00007,(n,1))+T*r.normal(0,.00008,(n,1))
+        hz=(V[:,2]-V[:,2].min())/np.ptp(V[:,2]); wy=np.abs(V[:,1])/np.abs(V[:,1]).max(); wx=np.abs(V[:,0])/np.abs(V[:,0]).max(); cr_=np.clip(1.15-1.45*hz+.35*wy**3+.30*wx**4,0,1); s.crev=np.tile(cr_,n)*np.repeat(r.uniform(.75,1.,n),len(V))
         W=P[:,None]+V[None,:,0,None]*(T2*q)[:,None]+V[None,:,1,None]*(B2*q)[:,None]+V[None,:,2,None]*(N*q)[:,None]; Fq=(F[None]+np.arange(n)[:,None,None]*len(V)).reshape(-1,4); return W.reshape(-1,3).astype(np.float32),Fq,np.tile(U*[1/.0026,1],(n,1)),np.repeat(r.random(n),len(V)),n
 def contour(z,off=0.,n=None):
     """closed height contour of the last (runs round toe, sides and heel)"""
@@ -146,7 +147,7 @@ def fibres(g,p,d,ln,rad,m,rng,curl=.8,k=6,rnd=None):
     for i in range(len(p)):
         q=d[i]+rng.normal(0,curl,3); u=np.linspace(0,1,k)[:,None]; X=p[i]+ln[i]*(d[i]*u+.5*(q-d[i])*u**2+.18*rng.normal(0,1,3)*np.sin(u*5)*u); V,F,U=tube(X,rad*np.linspace(1,.45,k),4); g.addx(V,F,m,U*[300,1],rnd=np.full(len(V),rng.random() if rnd is None else rnd[i]))
 class G3(Geo):
-    def __init__(s): super().__init__(); s.X={'edgef':[],'zone':[]}
+    def __init__(s): super().__init__(); s.X={'edgef':[],'zone':[],'crev':[]}
     def addx(s,V,F,m=0,uv=None,rnd=.5,smooth=True,**k):
         super().add(V,F,m,uv,rnd)
         for q in s.X: s.X[q].append(np.broadcast_to(k.get(q,0.),(len(V),)))
@@ -167,6 +168,7 @@ def yarn_mat(name,wear=0.,base=(.84,.815,.755),stain=(.27,.185,.115)):
     fib=n.noise(1.,n.map(uv,(5.,46.,1.)),3,.7,.5); fz=n.noise(3200,ob,2,.7); fib=M('ADD',M('MULTIPLY',fib,.75),M('MULTIPLY',fz,.30)); blot=n.noise(34,ob,6,.62); fine=n.noise(210,ob,4,.7); warm=n.noise(9,ob,3)
     c=n.mix(M('MULTIPLY',r,.55),base+(1,),tuple(x*.88 for x in base)+(1,)); c=n.mix(M('MULTIPLY',warm,.30),c,(.90,.84,.70,1),'MULTIPLY'); c=n.mix(M('MULTIPLY',M('SUBTRACT',1,ply),.16),c,tuple(x*.55 for x in base)+(1,)); c=n.mix(M('MULTIPLY',M('SUBTRACT',fib,.35),.25,True),c,(1,.98,.94,1))
     f=M('ADD',M('MULTIPLY',d,wear*1.05),M('MULTIPLY',n.ramp(blot,[(.42,0),(.72,1)]),wear*.50)); f=M('MULTIPLY',f,n.ramp(fine,[(.25,.40),(.68,1)]),True); c=n.mix(f,c,stain+(1,)); c=n.mix(wear*.66,c,(.70,.55,.35,1),'MULTIPLY')
+    cv=n.attr('crev'); deep=tuple(a*(.40-.16*wear)+b*.20*wear for a,b in zip((base[0]*1.,base[1]*.93,base[2]*.80),stain)); c=n.mix(M('MULTIPLY',cv,.80+.12*wear),c,deep+(1,))          # shade and dust between the stitches, kept in the albedo so it survives denoising
     h=M('ADD',M('MULTIPLY',ply,.6),M('MULTIPLY',fib,1.)); 
     for k,v in{'Base Color':c,'Roughness':.88,'Sheen Weight':.30,'Sheen Roughness':.45,'Sheen Tint':(1,.97,.90,1),'Normal':n.bump(h,.85,.00016),'Specular IOR Level':.22}.items(): n.set(n.b,k,v)
     return m
@@ -211,7 +213,7 @@ def build(name='Klash',stage='new',seed=1,fuzz=0,col=None,flex=True,part=None,lo
         nb=int((60+260*wv)*(1 if lod=='hi' else .3)); i=rng.integers(0,nv,nb); q=SV[i].astype(float); o=q-np.stack([cx(q[:,1]),np.clip(q[:,1],.03,L-.05),np.full(nb,.03)],1); o/=np.linalg.norm(o,axis=1,keepdims=True); fibres(g,q,o+rng.normal(0,.5,(nb,3)),rng.gamma(2.,.0010,nb).clip(.0005,.006),.00006,0,rng,1.,5)
     # loose blue threads on the sole
     nb=160 if lod=='hi' else 40; yy=rng.uniform(.03,L-.03,nb); xx=cx(yy)+rng.uniform(-1,1,nb)*(W(yy)-.004); q=np.stack([xx,yy,spring(yy)],1); d=np.stack([rng.choice([-1,1],nb)*1.,rng.normal(0,.4,nb),-.25+0*yy],1); Zf=(rng.random(nb)<.5); fibres(g,q,d,rng.uniform(.002,.007,nb),.00014,2,rng,.5,5)
-    g0=G3(); g0.addx(SV,SF,0,SU,SR); 
+    g0=G3(); g0.addx(SV,SF,0,SU,SR,crev=w.crev); 
     for k in('V','M','U','A'): setattr(g0,k,getattr(g0,k)+getattr(g,k))
     g0.F=g0.F+[f+nv for f in g.F]; g0.n+=g.n; g0.X={q:g0.X[q]+g.X[q] for q in g0.X}
     return _finish(name,g0,nv,wv,stage,fuzz,flex,col,lod)

@@ -1,5 +1,6 @@
 """Shot 1: old hands weaving a new klash."""
 from human import *; import klash; from mats import *
+from rig import rz
 FR=150
 RENDER=dict(spp=6)
 def sleeve(h,G,S,m,seed=0,start=.045,ln=.24,r0=.036,r1=.058):
@@ -70,6 +71,7 @@ def build(s,quick=False):
         a=rng.normal(size=3); a/=np.linalg.norm(a); b=np.cross(a,rng.normal(size=3)); b/=np.linalg.norm(b); c=np.cross(a,b); th=np.linspace(0,2*np.pi,48,endpoint=False); off=rng.normal(0,.006); R_=math.sqrt(max(.032**2-off**2,1e-6))+rng.normal(0,.0006); P=ball+a*off+R_*(np.cos(th)[:,None]*b+np.sin(th)[:,None]*c)
         for d in(-.0018,0,.0018): V,F,U=tube(P+a*d,.0010,6,True); gb.add(V,F,0,U*[190,1],rng.random())
     V,F,U=grid(np.stack([ball+.0315*np.stack([np.sin(p)*np.cos(t:=np.linspace(0,2*np.pi,33)),np.sin(p)*np.sin(t),np.cos(p)+0*t],1) for p in np.linspace(0,np.pi,17)])); gb.add(V,F,0,U,.5); gb.build('ThreadBall',[ym],{'dirt':np.zeros(gb.n)})
+    extras(s,ym,wool)
     # ---- table, cloth, room
     mesh('Table',[(-.9,-.62,0),(.9,-.62,0),(.9,.6,0),(-.9,.6,0),(-.9,-.62,-.05),(.9,-.62,-.05),(.9,.6,-.05),(-.9,.6,-.05)],np.array([[0,1,2,3],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]),[wood_mat('TableWood',(.035,.016,.008),(.17,.085,.04),0,1.3,.45)],smooth=False)
     x=np.linspace(-1,1,140); yy=np.linspace(0,1,120); X,Y=np.meshgrid(x*.42,yy*.80-.40,indexing='ij'); Zc=.004+.0028*np.sin(X*42+3*np.sin(Y*13))*np.sin(Y*27+X*8)+.002*np.sin(X*90+Y*33); V,F,uv=grid(np.stack([X,Y,Zc],-1)); mesh('Kilim',V,F,[kilim_mat('Kilim')],uv=uv*[.84,.80])
@@ -87,6 +89,19 @@ def build(s,quick=False):
     c=camera(s,58,11)
     for f in range(0,FR,3):
         u=smooth(f/FR,-.15,1.15); n=hand(f/FPS,3); L0=np.array([.090,.600,.425])*(1-u)+np.array([.055,.525,.375])*u+n[:3]*.0016; T0=np.array([.006,.085,.122])*(1-u)+np.array([.008,.088,.130])*u+n[3:]*.0012; key_mat(c,look(L0,T0,.012*n[0]),f); c.data.dof.focus_distance=float(np.linalg.norm(L0-(E+[0,.012,.004]))); c.data.dof.keyframe_insert('focus_distance',frame=f)
+def extras(s,ym,wool):
+    """what a klash maker keeps on the cloth: the finished mate, iron scissors, cotton skeins, a small tea glass"""
+    k=klash.build('Mate','new',seed=4,fuzz=0,flex=False,lod='mid'); k.matrix_world=Matrix.Translation((.205,-.300,.006))@Matrix.Rotation(math.radians(152),4,'Z')@Matrix.Scale(-1,4,(1,0,0))
+    rng=np.random.default_rng(8); iron=metal_mat('Iron',(.30,.27,.24),.34,.8); g=Geo(); O=np.array([.135,.205,.0105])
+    for sd in(1,-1):
+        a=math.radians(118)+sd*.17; d=np.array([math.cos(a),math.sin(a),0]); n=np.array([-d[1],d[0],0]); u=np.linspace(0,1,16); w=.0062*(1-u)**.65+.0004; c=O+d*(.082*u)[:,None]+np.array([0,0,sd*.0012]); X=np.stack([c-n*sd*w[:,None]*.25,c+n*sd*w[:,None],c+n*sd*w[:,None]+[0,0,.0016],c-n*sd*w[:,None]*.25+[0,0,.0016]],1); V,F,U=grid(np.concatenate([X,X[:,:1]],1)); g.add(V,F,0,U)
+        t=np.linspace(0,1,14)[:,None]; h0=O-d*.052*t+n*(-sd*.011)*t**1.6+np.array([0,0,sd*.0008]); V,F,U=tube(h0,.0026,10); g.add(V,F,0,U); th=np.linspace(0,2*np.pi,40,endpoint=False); rc=O-d*.066+n*(-sd*.019); V,F,U=tube(rc+.0165*(np.cos(th)[:,None]*d*1.15+np.sin(th)[:,None]*n*.85)+[0,0,sd*.0008],.0026,10,True); g.add(V,F,0,U)
+    V,F,U=tube(np.array([O+[0,0,-.003],O+[0,0,.0032],O+[0,0,.0042]]),[.0034,.0034,.0015],14); g.add(V,F,0,U); g.build('Scissors',[iron])
+    gs=Geo(); c0=np.array([.185,-.115,.012])
+    for i in range(64):                    # figure-of-eight cotton skein
+        th=np.linspace(0,2*np.pi,72,endpoint=False); r=.034+rng.normal(0,.0035); P=np.stack([r*1.7*np.cos(th),r*.62*np.sin(th)*(1-.45*np.exp(-(np.cos(th)/.30)**2)),.004+.006*rng.random()+.004*np.sin(3*th+rng.uniform(0,6))],1); al=.5; P=P@rz(al).T+c0+np.array([rng.normal(0,.0015),rng.normal(0,.002),-.006]); V,F,U=tube(P,.0009,5,True); gs.add(V,F,0,U*[190,1],rng.random())
+    for q in(-.016,-.010,.0,.008): th=np.linspace(0,2*np.pi,30,endpoint=False); P=np.stack([np.full(30,q*.4),.0135*np.cos(th),.007+.0085*np.sin(th)],1)@rz(.5).T+c0-[0,0,.006]; V,F,U=tube(P,.0011,6,True); gs.add(V,F,0,U*[90,1],rng.random())
+    gs.build('Skein',[ym],{'dirt':np.zeros(gs.n)})
 def lamp(s,loc,scale=1.,light=5.):
     prof=lambda pts,n=64:np.stack([np.array(pts)[:,0:1]*np.array([[math.cos(a),math.sin(a)]]) for a in np.linspace(0,2*np.pi,n,endpoint=False)]) 
     def lathe(name,pts,m):

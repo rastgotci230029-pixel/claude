@@ -100,9 +100,21 @@ def kilim_obj(name,w,l,loc,rot_,m,seed=0,amp=.006):
 def fringe_mat(): m,n=mat('Fringe'); n.set(n.b,'Base Color',(.62,.54,.40,1)); n.set(n.b,'Roughness',.9); return m
 def kilim_tex(name='KilimTex'):
     m,n=mat(name); M=n.math; uv=n.coord('UV'); t=n.new('ShaderNodeTexImage',i={'Vector':uv}); t.image=bpy.data.images.load(os.path.join(ROOT,'assets/tex/kilim.png'),check_existing=True); t.interpolation='Linear'; ob=n.coord('Object'); sp=n.new('ShaderNodeSeparateXYZ',i={0:ob}); w=M('MULTIPLY',M('SINE',M('MULTIPLY',sp.outputs[0],1500.)),M('SINE',M('MULTIPLY',sp.outputs[1],2400.))); f=n.noise(420,ob,4,.75); at=M('MINIMUM',1.,M('DIVIDE',1.1,n.new('ShaderNodeCameraData').outputs['View Distance'])); c=n.mix(M('MULTIPLY',f,.35),t.outputs[0],(.05,.035,.025,1)); c=n.mix(M('MULTIPLY',n.ramp(n.noise(5,ob,5),[(.4,0),(.7,1)]),.22),c,(.32,.26,.20,1))
-    for k,v in{'Base Color':c,'Roughness':.95,'Sheen Weight':.35,'Specular IOR Level':.12,'Normal':n.bump(M('MULTIPLY',M('ADD',w,f),at),.8,.0016)}.items(): n.set(n.b,k,v)
+    for k,v in{'Base Color':c,'Roughness':.95,'Sheen Weight':.06,'Specular IOR Level':.06,'Normal':n.bump(M('MULTIPLY',M('ADD',w,f),at),.8,.0016)}.items(): n.set(n.b,k,v)
     return m
 def lantern(s,loc,mm,gl,fl,sc=1.):
     prof=[(0,0),(.055,0),(.060,.012),(.040,.026),(.044,.034)]; a=np.linspace(0,2*np.pi,8,endpoint=False); g=Geo(); L_=lambda pts:grid(np.stack([np.stack([np.array(pts)[:,0]*math.cos(t),np.array(pts)[:,0]*math.sin(t),np.array(pts)[:,1]],1) for t in a]),True); V,F,U=L_(prof); g.add(V,F,0,U); V,F,U=L_([(.050,.175),(.058,.185),(.030,.215),(.010,.232),(.012,.245),(0,.25)]); g.add(V,F,0,U); V,F,U=L_([(.043,.034),(.050,.10),(.048,.176)]); g.add(V,F,1,U); V,F,U=L_([(0,.04),(.007,.052),(.010,.068),(.004,.095),(0,.108)]); g.add(V,F,2,U)
     for t in a[::2]: V,F,U=tube(np.array([[.047*math.cos(t),.047*math.sin(t),.03],[.054*math.cos(t),.054*math.sin(t),.10],[.050*math.cos(t),.050*math.sin(t),.18]]),.0030,5); g.add(V,F,0,U)
     t=np.linspace(0,np.pi,14); V,F,U=tube(np.stack([.05*np.cos(t),t*0,.235+.075*np.sin(t)],1),.0026,5); g.add(V,F,0,U); o=g.build('Lantern',[mm,gl,fl]); o.location=loc; o.scale=(sc,)*3; return o
+
+def slope_village(s,rng,sx,X0,X1,Y0,Y1,zb,rise,rows,y_row,dy,x_in,x_out,face,tag,lit,win,roofs=.33,ntree=120,trees=None,spread=2.2):
+    """a hillside across the valley (mirrored by sx) with stepped stone houses whose roofs are the yards above"""
+    x=np.linspace(X0,X1,150); y=np.linspace(Y0,Y1,130); X,Y=np.meshgrid(x,y,indexing='ij'); W_=X1-X0; env=lambda X:.35+.65*smooth(X,X0,X0+W_*.25)*(1-.55*smooth(X,X1-W_*.33,X1)); zf=lambda X,Y:zb+(Y-Y0)*rise*env(X)+2.2*fbm(X*.05,Y*.05,5,51); G_=np.stack([sx*X,Y,zf(X,Y)+.25*fbm(X*.6,Y*.6,4,9)],-1); V,F,_=grid(G_); mesh('Slope'+tag,V,F if sx>0 else F[:,::-1],[soil_mat('SlopeM'+tag,(.115,.095,.055),(.25,.205,.125),.4)])
+    M_=(drystone_mat('DryS'+tag),plaster_mat('Roof'+tag,(.33,.255,.175),1.2,.7),wood_mat('Beam'+tag,(.05,.03,.018),(.16,.10,.06),1,1.2,.75),wood_mat('Blue'+tag,(.012,.060,.105),(.045,.16,.24),2,1.5,.6),emis('Win'+tag,(1,.50,.18,1),win),metal_mat('Dark'+tag,(.05,.06,.08),.15,.1)); M_[4].cycles.emission_sampling='NONE'
+    for row in range(rows):
+        yr=y_row+row*dy; m=(rows-1)/2; xx=x_in+rng.uniform(0,3)+abs(row-m)*spread
+        while xx<x_out-abs(row-m)*spread*1.3:
+            w=rng.uniform(4.2,7.0)
+            if rng.random()<.90: house(s,(sx*(xx+w/2),yr+rng.uniform(-.5,.5),float(zf(np.array(xx+w/2),np.array(yr)))+.1),w,rng.uniform(3.6,4.6),rng.uniform(2.4,2.75),face+rng.normal(0,.07),M_,rng,lit)
+            xx+=w+rng.uniform(.1,1.3)
+    for i in range(ntree): xx,yy=rng.uniform(X0+4,X1-5),rng.uniform(Y0+4,Y1-5); inst(s,trees[rng.integers(len(trees))],(sx*xx,yy,float(zf(np.array(xx),np.array(yy)))-.4),(0,0,rng.uniform(0,6)),rng.uniform(.6,1.1),'vt')

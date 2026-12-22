@@ -119,4 +119,4 @@ def city(s,rng):
     g.build('City',[bm],smooth=False); w.build('CityLights',ems,smooth=False)
 def lights(s):
     w=bpy.data.worlds.new('W'); s.world=w; w.use_nodes=True; b=w.node_tree.nodes['Background']; b.inputs[0].default_value=(.040,.050,.095,1); b.inputs[1].default_value=.8
-    area(s,(-1.7,1.3,1.9),C,1.2,17,(.42,.58,1.),1.7); area(s,(.9,-2.6,2.5),(0,0,1.3),1.3,20,(1,.72,.48)); area(s,(-1.9,-1.9,2.5),(-1.5,-1.2,.6),.5,15,(1,.66,.38))
+    area(s,(-1.7,1.3,1.9),C,1.2,17,(.42,.58,1.),1.7); area(s,(.9,-2.6,2.5),(0,0,1.3),1.3,20,(1,.72,.48)); area(s,(-1.9,-1.9,2.5),(-1.5,-1.2,.6),.5,15,(1,.66,.38)); area(s,(-.75,-1.55,1.62),C,.55,3.6,(1,.80,.60))
