@@ -7,7 +7,7 @@ def shal_mat(name,a=(.20,.13,.075),b=(.42,.33,.22),c=(.07,.045,.03),pitch=.009,v
     col=n.ramp(st,[(0,a),(.40,a),(.46,b),(.60,b),(.64,c),(.70,c),(.74,b),(.86,b),(.90,a)])
     wa=M('SINE',M('MULTIPLY',u,2*math.pi/.0011)); wb=M('SINE',M('MULTIPLY',v,2*math.pi/.0011)); wv=M('MULTIPLY',wa,wb); wv=M('ADD',M('MULTIPLY',wv,.5),.5)
     f=n.noise(1500,uv,3,.7); bl=n.noise(14,uv,5,.6); c0=n.mix(M('MULTIPLY',wv,.38),col,tuple(x*.35 for x in a)+(1,)); c0=n.mix(M('MULTIPLY',n.ramp(bl,[(.35,0),(.75,1)]),.35),c0,tuple(x*.55 for x in a)+(1,)); c0=n.mix(M('MULTIPLY',f,.25),c0,b+(1,))
-    for k,vv in{'Base Color':c0,'Roughness':.92,'Sheen Weight':.45,'Sheen Roughness':.5,'Specular IOR Level':.15,'Normal':n.bump(M('MULTIPLY',M('ADD',wv,M('MULTIPLY',f,.8)),M('MINIMUM',1.,M('DIVIDE',.7,n.new('ShaderNodeCameraData').outputs['View Distance']))),.6,.0005,n.bump(n.noise(38,uv,4),.5,.004))}.items(): n.set(n.b,k,vv)
+    for k,vv in{'Base Color':c0,'Roughness':.92,'Sheen Weight':.18,'Sheen Roughness':.5,'Specular IOR Level':.15,'Normal':n.bump(M('MULTIPLY',M('ADD',wv,M('MULTIPLY',f,.8)),M('MINIMUM',1.,M('DIVIDE',.7,n.new('ShaderNodeCameraData').outputs['View Distance']))),.6,.0005,n.bump(n.noise(38,uv,4),.5,.004))}.items(): n.set(n.b,k,vv)
     return m
 def wood_mat(name,dark=(.045,.022,.011),light=(.20,.105,.052),axis=0,scale=1.,rough=.5,gap=None):
     m,n=mat(name); ob=n.coord('Object'); M=n.math; sc=[9*scale]*3; sc[axis]=.8*scale; q=n.map(ob,sc); w=n.noise(1.6,q,3,.5,.6); rings=M('FRACT',M('MULTIPLY',w,9.)); rings=n.ramp(rings,[(0,0),(.55,.75),(.9,1),(1,0)]); s2=[240*scale]*3; s2[axis]=6*scale; fib=n.noise(1.,n.map(ob,s2),4,.7); wear=n.noise(6*scale,ob,6,.65)

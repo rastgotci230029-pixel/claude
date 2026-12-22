@@ -1,6 +1,7 @@
 """Shot 1: old hands weaving a new klash."""
 from human import *; import klash; from mats import *
 FR=150
+RENDER=dict(spp=6)
 def sleeve(h,G,S,m,seed=0,start=.045,ln=.24,r0=.036,r1=.058):
     e=h.head['lowerarm01.'+S]; w=h.head['wrist.'+S]; d=(e-w)/np.linalg.norm(e-w); rng=np.random.default_rng(seed); a=np.linspace(0,2*np.pi,96,endpoint=False); u=np.r_[np.linspace(.012,0,4),np.linspace(0,1,70)]
     n=np.cross(d,[0,0,1.]); n/=np.linalg.norm(n); b=np.cross(d,n); U,A=np.meshgrid(u,a,indexing='xy'); ph=rng.random(8)*6.28

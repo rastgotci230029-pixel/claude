@@ -3,6 +3,7 @@ from rig import *; from mats import *
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Ro, Slerp
 CA=os.path.join(ROOT,'caches')
+def rest_attr(o,V): a=o.data.attributes.new('rest','FLOAT_VECTOR','POINT'); a.data.foreach_set('vector',np.asarray(V,np.float32).ravel())
 class Part:
     def __init__(s,name,V,F,uv,mat,pin=None,vid=None,sub=0,solid=0.,sim=None): s.name=name;s.V=np.asarray(V,float);s.F=F;s.uv=uv;s.mat=mat;s.pin=pin;s.vid=vid;s.sub=sub;s.solid=solid;s.sim=sim
 def ringmesh(P):
@@ -62,51 +63,46 @@ def jacket(h,off=.020,sleeve_to=.005,ztop=None,zlo=None):
     pin=np.zeros(len(V)); pin[V[:,2]<zb+.03]=1; pin[V[:,2]>nk-.02]=1
     for S in 'LR': w=H['wrist.'+S]; e=H['lowerarm01.'+S]; d=(w-e)/np.linalg.norm(w-e); sd=np.sign(V[:,0])==np.sign(w[0]); c=sd&((V-w)@d>((V[sd]-w)@d).max()-.030); pin[c&(np.linalg.norm(V-w,axis=1)<.2)]=1; s=H['upperarm01.'+S]; pin[np.linalg.norm(V-(s+[0,0,.05]),axis=1)<.055]=np.maximum(pin[np.linalg.norm(V-(s+[0,0,.05]),axis=1)<.055],.55)
     return V,F,UV,pin
-def pastak(h):
-    """felt waistcoat (pastak): open front, stiff shell, pointed shoulder wings, black bound edges"""
-    H=h.head; P=h.P; hz=H['upperleg01.R'][2]; sx=abs(H['upperarm01.L'][0]); sz=H['upperarm01.L'][2]; nk=H['neck01'][2]; idx=np.arange(len(P)); yc=H['spine02'][1]
-    from scipy.interpolate import RectBivariateSpline as RB
-    # torso cross-sections (excluding arms) -> smooth radius field r(theta,z)
-    T=P[(idx<NB)&(np.abs(P[:,0])<sx+.005)&(P[:,2]>hz-.06)&(P[:,2]<nk+.02)]; NT_=96; NZ=60; zz=np.linspace(hz-.015,sz+.035,NZ); th=np.linspace(-np.pi,np.pi,NT_)     # 0 = back (+y)
-    R=np.zeros((NZ,NT_)); 
-    for i,z in enumerate(zz):
-        q=T[np.abs(T[:,2]-min(z,sz-.01))<.035]; a=np.arctan2(q[:,0],q[:,1]-yc); r=np.hypot(q[:,0],q[:,1]-yc)
-        for j,t in enumerate(th): w=np.abs((a-t+np.pi)%(2*np.pi)-np.pi)<.22; R[i,j]=np.percentile(r[w],92) if w.any() else np.nan
-        k=np.isnan(R[i]); R[i,k]=np.interp(th[k],th[~k],R[i,~k]) if (~k).any() else R[i-1,k]
-    from scipy.ndimage import gaussian_filter as gf; R=gf(R,(3.5,3.),mode=('nearest','wrap'))+.050; R*=(1+.10*smooth(-zz,-(hz+.10),-(hz-.015)))[:,None]
-    f=RB(zz,th,R,kx=1,ky=1); parts=[]; edges=[]
-    def pt(t,z,o=0.):
-        r=f.ev(z,t)+o; return np.stack([r*np.sin(t),yc+r*np.cos(t),z],-1)
-    arm=sz-.135            # bottom of armhole
-    op=np.pi-.42           # front opening angle
-    Vs=[];Fs=[];Us=[];n=0
-    def addg(X,sc=(1,1)):
-        nonlocal n; V,F,U=grid(X); d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(X[:,X.shape[1]//2],axis=0),axis=1))]; Vs.append(V);Fs.append(F+n);Us.append(U.reshape(-1,4,2)*[.5,.5]);n+=len(V)
-    # body below the armholes, one continuous wrap
-    t=np.linspace(-op,op,110); z=np.linspace(hz-.015,arm,40); A_,Z_=np.meshgrid(t,z,indexing='ij'); X=pt(A_,Z_); X[...,2]-=.02*(np.abs(A_)/op)**3*0; addg(X); edges.append(X[:,0]); edges.append(X[0]); edges.append(X[-1])
-    # yoke: back and front panels rise from the armhole line and meet over the shoulder, flaring into a horn
-    for S in(-1,1):
-        rows=26; back0=.0; 
-        tb=np.linspace(0,1.12,26); tf=np.linspace(1.92,op,20)
-        top=sz+.052; horn=np.array([S*(sx+.105),yc+.0,sz+.092])
-        def panel(ts,front):
-            u=np.linspace(0,1,rows); X=np.zeros((len(ts),rows,3)); e=(ts-ts.min())/(ts.max()-ts.min()); e=e if not front else 1-e   # e:0 spine/centre-front ->1 armhole side
-            for i,(a,ee) in enumerate(zip(ts,e)):
-                base=pt(np.array(S*a),np.array(arm)); inner=np.array([S*(.0 if not front else .078),yc+(.092 if not front else -.050),top+(.012 if not front else -.012)]); seam=inner*(1-ee)+np.array([S*(sx+.055),yc+.018,sz+.070])*ee
-                mid=pt(np.array(S*a),np.array(sz-.03)); q=(1-u)[:,None]**2*base+2*(u*(1-u))[:,None]*(mid*1.0+np.array([S*.022*ee,.030 if not front else -.062,.035]))+u[:,None]**2*seam; q+=np.array([S*.052,0,.030])*(ee**3*u**4)[:,None]; X[i]=q
-            return X
-        B=panel(tb,False); Fp=panel(tf,True); addg(B if S>0 else B[::-1]); addg(Fp if S>0 else Fp[::-1])
-        # close the shoulder seam between the panels
-        a=B[:,-1]; bidx=np.linspace(0,len(Fp)-1,len(B)); c=np.stack([np.interp(bidx,np.arange(len(Fp)),Fp[::-1][:,-1,k]) for k in range(3)],1); w=np.linspace(0,1,8)[None,:,None]; Q=a[:,None]*(1-w)+c[:,None]*w; Q[...,2]+=.012*np.sin(np.pi*w[...,0]); addg(Q if S<0 else Q[::-1]); 
-        e0=B[-1]; e1=Fp[0]; k0=int(rows*.52); st=e0[k0:][:,None]*(1-w)+e1[k0:][:,None]*w; st[...,0]+=S*.012*np.sin(np.pi*w[...,0]); addg(st if S>0 else st[::-1])
-        edges.append(np.vstack([e0[:k0+1],st[0][1:-1],e1[:k0+1][::-1]])); edges.append(np.vstack([e0[k0:],Q[-1][1:-1],e1[k0:][::-1]])); edges.append(Fp[-1]); 
-        edges.append(np.vstack([B[0:1,-1],B[:,-1][:1]]) if False else np.vstack([Fp[-1][-1:],Q[0][::-1][1:],]))
-    V=np.vstack(Vs);F=np.vstack(Fs);U=np.concatenate(Us)
-    g=Geo()
-    for e in edges:
-        d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(e,axis=0),axis=1))]; k=np.r_[True,np.diff(d)>1e-5]; e=e[k]; 
-        if len(e)>3: v,ff,uu=tube(e,.0062,8); g.add(v,ff,0,uu)
-    return V,F,U,np.vstack(g.V),np.vstack(g.F),np.vstack(g.U).reshape(-1,4,2)
+def pastak(h,vox=.0046,seed=4):
+    """Hawrami pastak sculpted as one thick felt solid (signed-distance field -> marching cubes):
+    shoulder line sweeps up into blunt tubular horns; bound edges, lining side and seam distance are stored as attributes."""
+    from skimage.measure import marching_cubes; from scipy.ndimage import gaussian_filter as gf, map_coordinates
+    H=h.head; hz=H['upperleg01.R'][2]; sx=abs(H['upperarm01.L'][0]); sz=H['upperarm01.L'][2]; nk=H['neck01'][2]; yc=H['spine02'][1]
+    JV,JF,_,_=jacket(h); JN=vnormals(JV,JF); m=(np.abs(JV[:,0])<sx+.012)&(JV[:,2]>hz-.03); JV,JN=JV[m],JN[m]
+    lo=np.array([-(sx+.20),JV[:,1].min()-.12,hz-.16]); hi=np.array([sx+.20,JV[:,1].max()+.12,nk+.22]); n=np.ceil((hi-lo)/vox).astype(int); ax=[lo[k]+vox*np.arange(n[k]) for k in range(3)]; X,Y,Z=np.meshgrid(*ax,indexing='ij'); Q=np.stack([X,Y,Z],-1).reshape(-1,3).astype(np.float32)
+    d,i=cKDTree(JV).query(Q,k=4,workers=-1); sd=np.einsum('nkj,nkj->nk',Q[:,None]-JV[i],JN[i]).mean(1); far=d.mean(1); sd=np.where(np.abs(sd)<far*.35,np.sign(sd)*far,sd); D=sd.reshape(X.shape); D=gf(D,3.2)
+    rng=np.random.default_rng(seed); nz=lambda s_:(lambda a:a/np.abs(a).max())(gf(rng.normal(size=X.shape),s_/vox))
+    th=np.arctan2(X,Y-yc); AX=np.abs(X); body_off=D-.012
+    # designed felt shell: broad board-flat back and fronts, wider than the body at the shoulders, tucked under the arms
+    yb1=JV[:,1].max(); yf1=JV[:,1].min(); zc=[hz-.15,hz-.09,hz+.10,sz-.27,sz-.15,sz-.03,sz+.09]; hw=np.interp(Z,zc,[.262,.250,.214,.202,.214,.236,.238]); bk=np.interp(Z,zc,[yb1+.082,yb1+.074,yb1+.040,yb1+.030,yb1+.026,yb1+.010,yb1-.008])-yc; fr_=yc-np.interp(Z,zc,[yf1-.070,yf1-.062,yf1-.034,yf1-.020,yf1-.010,yf1+.012,yf1+.030]); hd_=np.where(Y>yc,bk,fr_)
+    zt=np.interp(AX,[0,.065,.13,.20,.26],[nk+.002,nk-.012,sz+.066,sz+.064,sz+.074]); z1=sz-.065; roof=(1-np.clip((Z-z1)/np.maximum(zt-z1,.02),0,1.4)**2.6); roof=np.sign(roof)*np.abs(roof)**(1/2.6); hd_=hd_*np.clip(roof,.02,1)
+    ex=np.where(Y>yc,3.6,3.0); q_=((AX/hw)**ex+(np.abs(Y-yc)/hd_)**ex)**(1/ex); G_=(q_-1)*np.minimum(hw,np.maximum(hd_,.05)); G_=np.maximum(G_,(Z-zt)*.8); G_=gf(G_,1.6)
+    k=.030; w=np.clip(.5+.5*(G_-body_off)/k,0,1); D=G_*(1-w)+body_off*w-k*w*(1-w)
+    down=smooth(sz-Z,.10,.55); D=D-(.0075*down*np.sin(4*th+.8)*(np.abs(th)<2.4)+.0055*nz(.050)+.0026*nz(.016)+.0012*nz(.008))      # hand-felted unevenness
+    # horns: quadratic sweep neck -> shoulder -> up and out
+    t=np.linspace(0,1,28)[:,None]; P0,P1,P2=np.array([.165,yc+.004,sz+.030]),np.array([.238,yc+.002,sz+.050]),np.array([.318,yc-.004,sz+.158]); C=(1-t)**2*P0+2*t*(1-t)*P1+t*t*P2; r=np.interp(t[:,0],[0,.4,.7,1],[.034,.042,.034,.0262]); hd=np.full(X.shape,9.,np.float32); hu=np.zeros(X.shape,np.float32)
+    sel=(Z>sz-.10)
+    for a,b,ra,rb,ta,tb in zip(C[:-1],C[1:],r[:-1],r[1:],t[:-1,0],t[1:,0]):
+        ab=b-a; L2=ab@ab; q=np.stack([AX[sel]-a[0],(Y[sel]-a[1])*.86,Z[sel]-a[2]],-1); u=np.clip((q@ab)/L2,0,1); dd=np.linalg.norm(q-u[:,None]*ab,axis=1)-(ra+(rb-ra)*u); k=dd<hd[sel]; tmp=hd[sel]; tmp[k]=dd[k]; hd[sel]=tmp; tu=hu[sel]; tu[k]=(ta+(tb-ta)*u)[k]; hu[sel]=tu
+    k=.050; w=np.clip(.5+.5*(D-hd)/k,0,1); D=D*(1-w)+hd*w-k*w*(1-w)
+    # cut-outs (positive = keep)
+    vz=(Z-hz)/(nk-hz); fw=np.interp(vz,[-.2,0,.25,.6,.85,1.05],[.150,.128,.098,.072,.060,.060]); front=np.where(Y<yc,AX-fw-.004*np.sin(Z*31),.5)
+    nr=np.sqrt((X/1.0)**2+((Y-(H['neck01'][1]+.004))/1.05)**2); yb_=smooth(Y,yc-.03,yc+.05); neck=np.where(Z>nk-.10+.085*yb_,nr-.088+.020*yb_,.5)
+    ay=(Y-(yc-.004))/.072; az=(Z-(sz-.112))/.138; arm=np.where(AX>.125,((np.abs(ay)**2.5+np.abs(az)**2.5)**.4-1)*.078,.5); hem=Z-(hz-.050)-.006*np.sin(3*th+1)-.016*np.cos(th)*(Y<yc)
+    keep=np.minimum.reduce([front,neck,arm,hem]); bind=np.clip(1-keep/.0085,0,1); bind=np.clip(bind*3,0,1)
+    T=.0052+.0016*bind; S=np.abs(D+.0052)-T; F=np.maximum(S,-keep); F=np.where(np.abs(F)>.03,np.sign(F)*.03,F); F=gf(F,.55)
+    V,Fc,_,_=marching_cubes(F,0.,spacing=(vox,)*3); g=(V/vox).T; smp=lambda A_:map_coordinates(A_,g,order=1); at=dict(edge=smp(np.clip(keep,-.02,.2)),inner=smooth(-(smp(D)+.0052),.0004,.0022),horn=smp(np.where(hd<.014,hu,0.))); V=V+lo
+    # keep the largest pieces only
+    from scipy.sparse import csr_matrix; from scipy.sparse.csgraph import connected_components as cc
+    nc,lab=cc(csr_matrix((np.ones(len(Fc)*2),(np.r_[Fc[:,0],Fc[:,1]],np.r_[Fc[:,1],Fc[:,2]])),shape=(len(V),)*2),directed=False); big=np.bincount(lab)>4000; kv=big[lab]; re=np.cumsum(kv)-1; Fc=re[Fc[kv[Fc].all(1)]]; V=V[kv]; at={a:b[kv] for a,b in at.items()}
+    E=np.vstack([Fc[:,[0,1]],Fc[:,[1,2]],Fc[:,[2,0]]]); 
+    for lam in(.5,-.52,.5,-.52): o=np.zeros_like(V); c=np.zeros(len(V)); np.add.at(o,E[:,0],V[E[:,1]]); np.add.at(c,E[:,0],1); V=V+(o/c[:,None]-V)*lam      # Taubin: removes voxel stepping, keeps volume
+    # felt nap: stray fibres that catch the back light
+    a,b,c=V[Fc[:,0]],V[Fc[:,1]],V[Fc[:,2]]; N=np.cross(b-a,c-a); N/=np.linalg.norm(N,axis=1,keepdims=True)+1e-12
+    if ((a-np.array([0,yc,0]))*N*[1,1,0]).sum(1)[at['inner'][Fc[:,0]]<.2].mean()<0: N=-N; Fc=Fc[:,::-1]
+    ok=np.nonzero(at['inner'][Fc].max(1)<.2)[0]; f=rng.choice(ok,11000); w=rng.dirichlet((1,1,1),len(f)); p=(V[Fc[f]]*w[...,None]).sum(1); dr=N[f]+rng.normal(0,.75,(len(f),3)); dr/=np.linalg.norm(dr,axis=1,keepdims=True); L_=rng.gamma(2.2,.0016,len(f)).clip(.001,.010)[:,None]; sd_=np.cross(dr,rng.normal(size=(len(f),3))); sd_/=np.linalg.norm(sd_,axis=1,keepdims=True); hw=.00016; tip=p+dr*L_+rng.normal(0,.3,(len(f),3))*L_; FV=np.stack([p-sd_*hw,p+sd_*hw,tip],1).reshape(-1,3); FF=np.arange(len(FV)).reshape(-1,3)+len(V)
+    ex={'edge':.1,'inner':0.,'horn':0.}; A2={k_:np.r_[v_,np.repeat(at[k_][Fc[f,0]],3) if k_!='edge' else np.repeat(at[k_][Fc[f,0]],3)] for k_,v_ in at.items()}
+    return np.vstack([V,FV]),np.vstack([Fc,FF]),A2
 def sash(h,wraps=8,seed=0,ease=.034,rad=.017):
     H=h.head; rng=np.random.default_rng(seed); z0=H['upperleg01.R'][2]+.075; body=h.P[:NB]; b=body[np.abs(body[:,0])<.25]; Vs=[];Fs=[];Us=[];n=0
     for w in range(wraps):
@@ -116,16 +112,19 @@ def sash(h,wraps=8,seed=0,ease=.034,rad=.017):
         V,F=ringmesh(np.concatenate([X,X[:1]],0)); i=np.repeat(np.arange(K),M); j=np.tile(np.arange(M),K); du=2*np.pi*.17/K; dv=.075/M; U=np.stack([np.stack([i*du,j*dv+w*.075],1),np.stack([i*du,(j+1)*dv+w*.075],1),np.stack([(i+1)*du,(j+1)*dv+w*.075],1),np.stack([(i+1)*du,j*dv+w*.075],1)],1); Vs.append(V);Fs.append(F+n);Us.append(U);n+=len(V)
     # hanging tail with fringe
     return np.vstack(Vs),np.vstack(Fs),np.concatenate(Us)
-def turban(h,seed=0,wraps=8,rad=.024,tassel=True):
+def turban(h,seed=0,wraps=8,rad=.024,tassel=True,fr=.085):
     q=h.P[:NB]; q=q[q[:,2]>h.head['head'][2]+.06]; top=q[:,2].max(); c=np.array([0,(q[:,1].min()+q[:,1].max())/2+.012,top-.075]); a=np.abs(q[:,0]).max()+.004; bb=(q[:,1].max()-q[:,1].min())/2+.0; rng=np.random.default_rng(seed); Vs=[];Fs=[];Us=[];n=0
     for w in range(wraps):
-        f_=w/(wraps-1); tl=(1 if w%2 else -1)*rng.uniform(.12,.42)*(1-.3*f_); tz=rng.uniform(-.28,.28); z=-.020+.062*f_; K=160; th=np.linspace(0,2*np.pi,K,endpoint=False); ph=rng.random(4)*6.28; g=1.10+.10*math.sin(math.pi*min(1,f_*1.15+.1))-.20*f_**2; C=np.stack([a*g*np.sin(th),-bb*g*.98*np.cos(th),z+tl*.085*np.cos(th)+tz*.085*np.sin(th)+.004*np.sin(2*th+ph[0])],1)+c; out=np.stack([np.sin(th),-np.cos(th),0*th],1); M=22; al=np.linspace(0,2*np.pi,M,endpoint=False); tw=th[:,None]*2+ph[1]; rr=rad*(1+.18*np.sin(2*th+ph[2]))[:,None]
+        f_=w/(wraps-1); tl=(1 if w%2 else -1)*rng.uniform(.12,.42)*(1-.3*f_); tz=rng.uniform(-.28,.28); z=-.020+.062*f_; K=160; th=np.linspace(0,2*np.pi,K,endpoint=False); ph=rng.random(4)*6.28; g=1.10+(.10 if fr<.1 else .17)*math.sin(math.pi*min(1,f_*1.15+.1))-.20*f_**2; C=np.stack([a*g*np.sin(th),-bb*g*.98*np.cos(th),z+tl*.085*np.cos(th)+tz*.085*np.sin(th)+.004*np.sin(2*th+ph[0])],1)+c; out=np.stack([np.sin(th),-np.cos(th),0*th],1); M=22; al=np.linspace(0,2*np.pi,M,endpoint=False); tw=th[:,None]*2+ph[1]; rr=rad*(1+.18*np.sin(2*th+ph[2]))[:,None]
         fold=1+.10*np.sin(5*al[None]+tw)+.05*np.sin(9*al[None]-tw*1.4+ph[3]); X=C[:,None]+out[:,None]*(np.cos(al)*rr*.80*fold)[...,None]+np.array([0,0,1.])*(np.sin(al)*rr*1.05*fold)[...,None]; V,F=ringmesh(np.concatenate([X,X[:1]],0)); i=np.repeat(np.arange(K),M); j=np.tile(np.arange(M),K); du=.6/K; dv=.13/M; U=np.stack([np.stack([i*du,j*dv],1),np.stack([i*du,(j+1)*dv],1),np.stack([(i+1)*du,(j+1)*dv],1),np.stack([(i+1)*du,j*dv],1)],1); Vs.append(V);Fs.append(F+n);Us.append(U);n+=len(V)
     # cap dome
-    ph=np.linspace(0,np.pi/2,14); th=np.linspace(0,2*np.pi,48,endpoint=False); X=np.stack([np.stack([a*1.02*np.sin(th)*np.cos(p),-bb*1.02*np.cos(th)*np.cos(p),np.full(48,.030+.058*np.sin(p))],1) for p in ph])+c; V,F=ringmesh(X); Vs.append(V);Fs.append(F+n);Us.append(V[F][...,:2]);n+=len(V)
+    ph=np.linspace(0,np.pi/2,14); th=np.linspace(0,2*np.pi,48,endpoint=False); X=np.stack([np.stack([a*.98*np.sin(th)*np.cos(p),-bb*.98*np.cos(th)*np.cos(p),np.full(48,(.030 if fr<.1 else .046)+.058*np.sin(p))],1) for p in ph])+c; V,F=ringmesh(X); Vs.append(V);Fs.append(F+n);Us.append((V-c)[F][...,:2]+(0 if fr<.1 else np.array([10.,10.])));n+=len(V)
     if tassel:
-        for i in range(70):
-            t=rng.uniform(.55,1.55)*np.pi; p=c+np.array([a*1.18*np.sin(t),-bb*1.16*np.cos(t),-.018]); ln=rng.uniform(.045,.085); u=np.linspace(0,1,6); P=p+np.stack([.012*np.sin(t)*u+rng.normal(0,.003)*u,-.012*np.cos(t)*u+rng.normal(0,.003)*u,-ln*u],1); V,F,_=tube(P,np.linspace(.0022,.0014,6),5); Vs.append(V);Fs.append(F+n);Us.append(np.zeros((len(F),4,2))+rng.random()*.1);n+=len(V)
+        for i in range(70 if fr<.1 else 150):
+            t=(rng.uniform(.55,1.55) if fr<.1 else rng.normal(.93,.055))*np.pi; p=c+np.array([a*(1.18 if fr<.1 else 1.34)*np.sin(t),-bb*(1.16 if fr<.1 else 1.32)*np.cos(t),-.018 if fr<.1 else rng.normal(-.004,.012)]); ln=rng.uniform(.5*fr,fr); u=np.linspace(0,1,6); P=p+np.stack([.012*np.sin(t)*u+rng.normal(0,.003)*u,-.012*np.cos(t)*u+rng.normal(0,.003)*u,-ln*u],1); V,F,_=tube(P,np.linspace(.0022,.0014,6),5); Vs.append(V);Fs.append(F+n);Us.append(np.zeros((len(F),4,2))+(rng.random()*.1 if fr<.1 else .055));n+=len(V)
+    if fr>.1:
+        for q in range(5): u=np.linspace(0,1,14); a0=rng.uniform(0,6.28); kc=c+np.array([a*1.36*np.sin(.93*np.pi),-bb*1.34*np.cos(.93*np.pi),.012]); P=kc+np.stack([.020*np.cos(a0+u*3.6),.012*np.sin(a0*2+u*3)+.004,.020*np.sin(a0+u*3.6)],1); V,F,_=tube(P,.0115*np.sin(np.pi*np.clip(u,.12,.88)),10); Vs.append(V);Fs.append(F+n);Us.append(np.zeros((len(F),4,2))+.055);n+=len(V)
+    if fr>.1: Vs=[(v-c)*[1.13,1.13,1.18]+c for v in Vs]
     return np.vstack(Vs),np.vstack(Fs),np.concatenate(Us)
 def skirt(h):
     H=h.head; z0=H['upperleg01.R'][2]+.11; b=h.P[:NB]; b=b[np.abs(b[:,0])<.25]; q=b[np.abs(b[:,2]-z0)<.03]; a=np.abs(q[:,0]).max()+.022; y0,y1=q[:,1].min(),q[:,1].max(); c=(y0+y1)/2; bb=(y1-y0)/2+.022; N=150; K=62; th=np.linspace(0,2*np.pi,N,endpoint=False); P=[]
@@ -153,8 +152,8 @@ class Char:
         if kind in('man','elder','leader'):
             V,F,U,p=trousers(h,1.20,.040) if kind!='elder' else trousers(h,1.38); tr=Part('trousers',V,F,U,'shal',p,near(V),0,.0,dict(mass=.32,bend=.45)); tz=tr
             V,F,U,p=jacket(h); P+=[tr,Part('jacket',V,F,U,'shal',p,near(V),0,.0,dict(mass=.3,bend=.8))]
-            V,F,U=sash(h) if kind!='elder' else sash(h,7,2,.020,.013); P.append(Part('sash',V,F,U,'sash',None,near(V))); V,F,U=turban(h,3) if kind!='elder' else turban(h,1,9,.027); P.append(Part('turban',V,F,U,'turban',None,near(V)))
-            if kind=='elder': V,F,U,V2,F2,U2=pastak(h); nt=lambda X:np.nonzero(TM_)[0][cKDTree(h.P[TM_]).query(X)[1]]; TM_=(np.arange(len(h.P))<NB)&(np.abs(h.P[:,0])<.15)&(h.P[:,2]>h.head['upperleg01.R'][2]+.02); P.append(Part('pastak',V,F,U,'felt',None,nt(V))); P.append(Part('trim',V2,F2,U2,'trim',None,nt(V2)))
+            V,F,U=sash(h) if kind!='elder' else sash(h,7,2,.020,.013); P.append(Part('sash',V,F,U,'sash',None,near(V))); V,F,U=turban(h,3) if kind!='elder' else turban(h,1,8,.034,True,.115); P.append(Part('turban',V,F,U,'turban',None,near(V)))
+            if kind=='elder': V,F,AT=pastak(h); TM_=(np.arange(len(h.P))<NB)&(np.abs(h.P[:,0])<.15)&(h.P[:,2]>h.head['upperleg01.R'][2]+.02); q=Part('pastak',V,F,np.zeros((len(F),3,2)),'felt',None,np.nonzero(TM_)[0][cKDTree(h.P[TM_]).query(V)[1]]); q.attrs=AT; P.append(q)
         else:
             V,F,U,p=skirt(h); P.append(Part('skirt',V,F,U,'dress',p,near(V),0,0,dict(mass=.25,bend=.12))); V,F,U,p=jacket(h,.014,.0,zlo=.05); P.append(Part('bodice',V,F,U,'vest',None,near(V))); V,F,U,p=scarf(h); vid=np.full(len(V),near(np.array([[0,h.P[:NB,1].mean(),h.P[:NB,2].max()]]))[0]); P.append(Part('scarf',V,F,U,'scarf',p,vid,0,0,dict(mass=.12,bend=.05)))
             V,F,U=sash(h,3,5,.030,.013); P.append(Part('belt',V,F,U,'belt',None,near(V)))
@@ -200,10 +199,9 @@ class Char:
         F0=s.frames[0]; out=[]; root=bpy.data.objects.new(s.name+tag,None); sc.collection.objects.link(root); root.location=offset
         for p in s.parts:
             key=f'{s.name}_{p.name}'; 
-            o=mesh(key+tag,p.V,p.F,[mats[p.mat]],uv=np.asarray(p.uv).reshape(-1,2)); use_cache(o,s.path(p.name),F0); 
+            o=mesh(key+tag,p.V,p.F,[mats[p.mat]],uv=np.asarray(p.uv).reshape(-1,2),attrs=getattr(p,'attrs',None)); use_cache(o,s.path(p.name),F0); rest_attr(o,p.V); 
             if p.sim is not None: m=o.modifiers.new('S','SUBSURF'); m.levels=m.render_levels=1
             if p.name in('trousers','jacket','skirt','scarf','dasmal'): m=o.modifiers.new('T','SOLIDIFY'); m.thickness=.0022; m.offset=1
-            if p.name=='pastak': m=o.modifiers.new('T','SOLIDIFY'); m.thickness=.007; m.offset=0; m=o.modifiers.new('S','SUBSURF'); m.levels=m.render_levels=1
             o.parent=root; out.append(o)
         if skin:
             h=s.h; H=h.head; P=h.P; keep=np.zeros(len(P),bool); idx=np.arange(len(P)); keep[(idx<NB)&(P[:,2]>H['neck01'][2]-.02)&(np.abs(P[:,0])<.14)]=True

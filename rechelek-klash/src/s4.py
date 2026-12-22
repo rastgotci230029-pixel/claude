@@ -1,7 +1,7 @@
 """Shot 4: today - the worn klash framed on an apartment wall. Slow push-in."""
 from room import *
 FR=180
-RENDER=dict(spp=12)
+RENDER=dict(spp=8)
 def build(s):
     s.frame_start=0; s.frame_end=FR-1; h=room(s,FR); lights(s); dust(s,(0,-.6,1.5),(1.2,1.0,1.4),160,.0005,FR,4,drift=(.004,.001,-.002)); c=camera(s,44,1.5); c.data.dof.aperture_blades=0
     for f in range(0,FR,3):

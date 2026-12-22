@@ -102,7 +102,7 @@ def govend(rig,f,D=.62,amp=1.,ph=0.,lead=False):
     sp={'spine04':rx(.03),'spine02':rx(.03-.03*kick),'neck01':rx(.05),'head':rx(-.04+.05*math.sin(2*math.pi*c+.7))@rz(.10*math.sin(math.pi*c/3))}; G=rig.h.fk(sp,M); arms={}; hb=.028*math.sin(2*math.pi*c-.5)
     cx_=X+T*c/6
     for S in 'RL':
-        q=1 if S=='R' else -1; arms[S]=(np.array([cx_+q*(D/2-.055),.10,1.02+hb+HSH]),np.array([q*.5,-.7,-.8]),None)
+        q=1 if S=='R' else -1; arms[S]=(np.array([cx_+q*(D/2-.022),.12,1.02+hb+HSH]),np.array([q*.5,-.7,-.8]),None)
     if lead:
         w=2*math.pi*c/2.; arms['R']=(np.array([cx_+.36+.10*math.cos(w),.16+.05*math.sin(w),1.74+.09*math.sin(w)]),np.array([.9,-.4,-.5]),None)
     pose,G=rig.solve(M,sp,legs,arms,extra=HAND(rig)); return pose,G,bend

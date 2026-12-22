@@ -1,7 +1,7 @@
 """Shot 3: village wedding at sunset - the father dances govend in the same klash."""
 from outdoor import *; from chars import *; from room import rbox
 FR=180
-RENDER=dict(spp=10)
+RENDER=dict(spp=6)
 AZ=math.radians(-9); EL=math.radians(9.5); SUN=np.array([math.sin(AZ)*math.cos(EL),math.cos(AZ)*math.cos(EL),math.sin(EL)])
 def dress_mat(name,base,gold=(.70,.45,.12),seq=.55):
     """brocade with sequins: tiny randomly tilted metallic flakes"""
@@ -39,7 +39,7 @@ def build(s):
             else:
                 g=np.meshgrid(np.linspace(-.17,.17,18),np.linspace(0,1,18),indexing='ij'); W=.42*(1-.0*g[1]); V,F,U=grid(np.stack([c[0]+g[0]*(1-.25*g[1]),c[1]+.035*np.sin(g[0]*30+i)*g[1]+.05*g[1]*math.sin(i),c[2]-g[1]*W*(1-np.abs(g[0])/.17*.55)],-1)); mesh('Flag',V,F,[vm[(i*7)%6]],uv=U*.4)
     # ---- dancers
-    shoe=klash.build('KlashSrc','wed',seg=5,ns=5); shoe.location=(0,-60,-90); lo=klash.build('KlashLo','wed',seed=3,seg=3,ns=4); lo.location=(0,-60,-90); sk=skin_mat('DSkin','skin_middleage_caucasian_male.jpg',.35,(.80,.64,.52),.0); skw=skin_mat('WSkin','skin_young_caucasian_female.jpg',0,(.86,.70,.58),.0); so=sock_mat('Sock'); tb=[turban_mat('J1'),turban_mat('J2',(.05,.022,.02),(.55,.50,.42)),turban_mat('J3',(.52,.49,.43),(.045,.04,.04))]; ss=[sash_mat('S1'),sash_mat('S2',(.05,.08,.12),((.5,.3,.1),(.45,.10,.07),(.55,.5,.4))),sash_mat('S3',(.34,.28,.18),((.32,.05,.04),(.08,.16,.10),(.1,.08,.06)))]
+    shoe=klash.build('KlashSrc','wed',seg=5,ns=5); shoe.location=(0,-60,-90); lo=klash.build('KlashLo','wed',seed=3,seg=3,ns=4); lo.location=(0,-60,-90); sk=skin_mat('DSkin','skin_middleage_caucasian_male.jpg',.35,(.80,.64,.52),.0); skw=skin_mat('WSkin','skin_young_caucasian_female.jpg',0,(.86,.70,.58),.0); so=sock_mat('Sock',(.20,.165,.125)); tb=[turban_mat('J1'),turban_mat('J2',(.05,.022,.02),(.55,.50,.42)),turban_mat('J3',(.52,.49,.43),(.045,.04,.04))]; ss=[sash_mat('S1'),sash_mat('S2',(.05,.08,.12),((.5,.3,.1),(.45,.10,.07),(.55,.5,.4))),sash_mat('S3',(.34,.28,.18),((.32,.05,.04),(.08,.16,.10),(.1,.08,.06)))]
     sh=[shal_mat('SD',(.085,.070,.045),(.20,.165,.105),(.035,.028,.02)),shal_mat('SA',(.05,.055,.065),(.14,.15,.17),(.02,.022,.027)),shal_mat('SB',(.18,.125,.075),(.33,.25,.165),(.07,.048,.03)),shal_mat('SC',(.10,.045,.030),(.22,.13,.09),(.04,.02,.014))]
     dr=[dress_mat('D1',(.42,.012,.03)),dress_mat('D2',(.012,.20,.13)),dress_mat('D3',(.20,.018,.26)),dress_mat('D4',(.015,.07,.34))]; ve=[dress_mat('V1',(.03,.02,.02),seq=.8),dress_mat('V2',(.25,.12,.02),seq=.8)]
     line=['manb','woman','manb','woman','dad','woman','manb','woman','leader']; R_=8.5; cache={}
@@ -58,7 +58,7 @@ def build(s):
         for t in(0,.06,.3,.65,1): 
             f=f0+t*life; q=t**.55; o.scale=(S*(.28+q*1.1),S*(.18+q*.72),1); o.location=(px+dx*q,py-.02,.02+S*.36*(.18+q*.72)); o.scale=(o.scale[0]*(0 if t in(0,1) else 1),o.scale[1]*(0 if t in(0,1) else 1),1); o.color=(1,1,1,[0,.52,.34,.13,0][[0,.06,.3,.65,1].index(t)]); [o.keyframe_insert(c_,frame=f) for c_ in('scale','location','color')]
     dust(s,(0,.6,.6),(4.5,4.,1.3),420,.0011,FR,5,drift=(.03,.0,.012),color=(1,.80,.55))
-    sky(s,SUN,((.98,.44,.16),(.50,.27,.27),(.10,.115,.25),(1.,.46,.13),(1.,.46,.24)),.60,1.35,1.15,8.1); sunlamp(s,SUN,9.,(1,.52,.22),1.6); area(s,(1.5,-4.5,2.6),(0,0,.8),3.,130,(.70,.74,1.))
+    sky(s,SUN,((.98,.44,.16),(.50,.27,.27),(.10,.115,.25),(1.,.46,.13),(1.,.46,.24)),.62,1.02,1.25,8.1); sunlamp(s,SUN,9.,(1,.52,.22),1.6); area(s,(1.5,-4.5,2.6),(0,0,.8),3.,130,(.70,.74,1.))
     fogify(SUN,(.42,.28,.27,1),(1.,.52,.20,1),.0011,z0=0,H=70.,near=4.,skip=('Puff',))
     c=camera(s,32,2.8)
     for f in range(0,FR,3):

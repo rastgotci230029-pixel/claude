@@ -1,7 +1,7 @@
 """Shot 2: grandfather walks a stony mountain path at dawn."""
 from outdoor import *; from chars import *
 FR=180
-RENDER=dict(spp=10)
+RENDER=dict(spp=6)
 AZ=math.radians(11); EL=math.radians(9.0); SUN=np.array([math.sin(AZ)*math.cos(EL),math.cos(AZ)*math.cos(EL),math.sin(EL)])
 def H_(x,y):
     """full terrain height, equals ground() on the path"""
@@ -38,7 +38,7 @@ def build(s):
         if px<-.9 and px>-1.7 and 1.0<py<5.8 and rng.random()<.6: continue          # keep the lens corridor clear
         inst(s,tf[4 if abs(px)<.34 else rng.integers(5)],(px,py,float(H_(np.array(px),np.array(py)))),(rng.normal(0,.12),rng.normal(0,.12),rng.uniform(0,6.3)),rng.uniform(.65,1.3),'gr'); k+=1
     # the grandfather
-    shoe=klash.build('KlashSrc','path',seg=5,ns=5); shoe.location=(0,-60,-90); mats=dict(shal=shal_mat('ShalElder',(.034,.029,.029),(.066,.057,.055),(.016,.013,.013),.0062),sash=wrap_mat('SashOlive',(.20,.17,.045),(.105,.088,.022),.017),turban=wrap_mat('TurbanOlive'),sock=sock_mat('WoolSock',(.20,.165,.125)),felt=felt_mat('Pastak'),trim=klash.cloth_layer_mat('Trim',(.018,.016,.016)))
+    shoe=klash.build('KlashSrc','path',seg=5,ns=5); shoe.location=(0,-60,-90); mats=dict(shal=shal_mat('ShalElder',(.034,.029,.029),(.066,.057,.055),(.016,.013,.013),.0062),sash=wrap_mat('SashOlive',(.20,.17,.045),(.105,.088,.022),.017),turban=wrap_mat('TurbanOlive',(.120,.115,.024),(.016,.015,.022),.078),sock=sock_mat('WoolSock',(.20,.165,.125)),felt=felt_mat('Pastak'))
     if not os.environ.get('NOCHAR'): CH['elder']().load(s,mats,shoes=shoe,skin=skin_mat('ElderSkin','skin_old_caucasian_male.jpg',.8,(.80,.64,.52),.0))
     # light
     sky(s,SUN,((.62,.42,.30),(.30,.36,.47),(.085,.15,.29),(1.,.62,.30),(.95,.62,.46)),.62,1.35,1.0,3.3); sunlamp(s,SUN,5.2,(1,.66,.38),1.4); sunlamp(s,np.array([-.55,-.62,.56]),.85,(.80,.86,1.),50)
@@ -47,7 +47,7 @@ def build(s):
     c=camera(s,30,3.2); v=STRIDE/CYC; Ls=[];Ts=[];Fd=[]
     for f in range(0,FR,3):
         u=smooth(f/FR,.16,.96); yb=v*f; n=hand(f/FPS,14)*(1-.72*u)            # calmer once the sky fills the frame
-        g0=float(ground(0,yb)); a=math.radians(-24+(-14)*u); d=.86*(1-u)+1.88*u; L0=np.array([.05+d*math.sin(a),yb+.02-d*math.cos(a),g0+.10*(1-u)+.62*u-.055*d])+n[:3]*.007; T0=np.array([.02,yb+.10,g0+.12])*(1-u)+np.array([.10,yb+.10,g0+.93])*u+n[3:]*.006; key_mat(c,look(L0,T0,.008*n[1]),f); fo=np.array([0,yb-.05,ground(0,yb)+.08])*(1-u)+np.array([0,yb,.55+ground(0,yb)])*u; c.data.dof.focus_distance=float(np.linalg.norm(L0-fo)); c.data.dof.keyframe_insert('focus_distance',frame=f)
+        g0=float(ground(0,yb)); a=math.radians(-20+(-16)*u); d=.86*(1-u)+1.88*u; L0=np.array([.05+d*math.sin(a),yb+.02-d*math.cos(a),g0+.10*(1-u)+.62*u-.055*d])+n[:3]*.007; T0=np.array([.02,yb+.10,g0+.12])*(1-u)+np.array([.10,yb+.10,g0+.93])*u+n[3:]*.006; key_mat(c,look(L0,T0,.008*n[1]),f); fo=np.array([0,yb-.05,ground(0,yb)+.08])*(1-u)+np.array([0,yb,.55+ground(0,yb)])*u; c.data.dof.focus_distance=float(np.linalg.norm(L0-fo)); c.data.dof.keyframe_insert('focus_distance',frame=f)
     s.view_settings.exposure=.35; c.data.lens=30; s.render.use_motion_blur=True; s.render.motion_blur_shutter=.45; sunpos(s,c,SUN,range(0,FR),os.path.join(ROOT,'work','sun_s2.json'))
 def _STONES():
     import rig; return rig._ST
