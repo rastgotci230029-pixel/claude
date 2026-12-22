@@ -1,7 +1,7 @@
 """Shot 2: grandfather walks a stony mountain path at dawn."""
 from outdoor import *; from chars import *; from village import *
 FR=180
-RENDER=dict(spp=6)
+RENDER=dict(spp=8)
 AZ=math.radians(11); EL=math.radians(9.0); SUN=np.array([math.sin(AZ)*math.cos(EL),math.cos(AZ)*math.cos(EL),math.sin(EL)])
 def H_(x,y):
     """full terrain height, equals ground() on the path"""
