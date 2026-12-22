@@ -1,7 +1,7 @@
 """Shot 3 (v2): a big village wedding on a stone terrace above the valley at sunset; the father dances halparke in the same klash."""
 from village import *; from wed import *; from wedmats import *; from arc import R_ as RC
 FR=180
-RENDER=dict(spp=8)
+RENDER=dict(spp=6)
 AZ=math.radians(7); EL=math.radians(8.5); SUN=np.array([math.sin(AZ)*math.cos(EL),math.cos(AZ)*math.cos(EL),math.sin(EL)])
 LINE=['womy','manx','womx','many','womz','manx','womx','dadx','womy','many','womz','manx','womx','many','womy','leadx']; ID=7
 COLS=['teal','violet','royal','rose','emerald','orange','burgundy','champagne','emerald','rose','violet','royal','burgundy','teal','champagne','rose']
@@ -75,7 +75,7 @@ def build(s):
     fogify(SUN,(.46,.32,.32,1),(1.,.54,.23,1),.0013,z0=-30,H=70.,near=8.,haze=.00020)
     c=camera(s,36,2.8); c.data.dof.aperture_blades=0
     for f in range(0,FR,3):
-        t=f/FR; u=smooth(t,.30,.99); n=hand(f/FPS,31)*(1-.75*u); a0=.60*f/180./RC; dx=RC*math.sin(a0); c.data.lens=40*(1-u)+29*u; c.data.keyframe_insert('lens',frame=f); bob=.006*math.sin(2*math.pi*f/BEAT)*(1-u); L0=np.array([-.50+dx,-.90,.150+bob])*(1-u)+np.array([.22+.8*dx,-5.75,2.62])*u; L0[2]+=.35*math.sin(math.pi*u)*0; L0=L0+n[:3]*.006; T0=np.array([.12+dx,.02,.125])*(1-u)+np.array([.04+.6*dx,2.2,1.30])*u+n[3:]*.005; key_mat(c,look(L0,T0,.008*n[1]),f); fo=np.array([.10+dx,0,.09])*(1-u)+np.array([0,.8,1.])*u; c.data.dof.focus_distance=float(np.linalg.norm(L0-fo)); c.data.dof.keyframe_insert('focus_distance',frame=f)
+        t=f/FR; u=smooth(t,.30,.99); n=hand(f/FPS,31)*(1-.75*u); a0=.60*f/180./RC; dx=RC*math.sin(a0); c.data.lens=46*(1-u)+29*u; c.data.keyframe_insert('lens',frame=f); bob=.006*math.sin(2*math.pi*f/BEAT)*(1-u); L0=np.array([-.50+dx,-.90,.118+bob])*(1-u)+np.array([.22+.8*dx,-5.75,2.62])*u; L0[2]+=.35*math.sin(math.pi*u)*0; L0=L0+n[:3]*.006; T0=np.array([.055+dx,.02,.155])*(1-u)+np.array([.04+.6*dx,2.2,1.30])*u+n[3:]*.005; key_mat(c,look(L0,T0,.008*n[1]),f); fo=np.array([.10+dx,0,.09])*(1-u)+np.array([0,.8,1.])*u; c.data.dof.focus_distance=float(np.linalg.norm(L0-fo)); c.data.dof.keyframe_insert('focus_distance',frame=f)
     s.view_settings.exposure=.25; s.render.use_motion_blur=True; s.render.motion_blur_shutter=.45; sunpos(s,c,SUN,range(0,FR),os.path.join(ROOT,'work','sun_s3.json'))
 def curves(o):
     act=o.animation_data.action

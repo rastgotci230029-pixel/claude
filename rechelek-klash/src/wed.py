@@ -58,8 +58,12 @@ def faqyana(h,S,ln=.66,n=24,m=44):
     H=h.head; e=H['lowerarm01.'+S]; w=H['wrist.'+S]; u=np.linspace(0,1,n); s=np.linspace(0,1,m); a=e+(w-e)*.18; b=w+(w-e)*.02; P=np.zeros((m,n,3))
     for i,t in enumerate(s): wd=(1-.86*t**1.15); mid=a*.42+b*.58; P[i]=mid+(a+(b-a)*u[:,None]-mid)*wd; P[i][:,2]-=t*ln*(1-.10*np.abs(u-.6))+.030; P[i][:,1]+=.018*np.sin(u*19)*min(1,t*3)
     V,F,U=grid(P); pin=np.zeros((m,n)); pin[0]=1; pin[1]=.8; sel=np.nonzero((np.arange(len(h.P))<NB)&(np.sign(h.P[:,0])==np.sign(w[0])))[0]; top=cKDTree(h.P[sel]).query(P[0])[1]; vid=np.tile(sel[top],m); return V,F,U.reshape(-1,4,2)*[ln,.22],pin.ravel(),vid
+def jamadani(h,seed):
+    """turban worn properly: the front edge on the hairline, low over the nape"""
+    V,F,U=turban(h,seed,8,.030,True,.115); q=h.P[:NB]; q=q[q[:,2]>h.head['head'][2]+.06]; cy=(q[:,1].min()+q[:,1].max())/2+.012; bb=(q[:,1].max()-q[:,1].min())/2; f=smooth((cy-V[:,1])/bb,-.9,1.); V=V.copy(); V[:,2]+=.012+.062*f; V[:,1]+=.010*f; return V,F,U
+def collar_z(h): return h.head['neck01'][2]-.010
 def collar(h):
-    H=h.head; P=h.P[:NB]; z0=H['neck01'][2]+.018; g=Geo(); q=P[(np.abs(P[:,2]-z0-.02)<.012)&(np.abs(P[:,0])<.10)]; a=np.abs(q[:,0]).max()+.007; y0,y1=q[:,1].min(),q[:,1].max(); c=(y0+y1)/2; r=(y1-y0)/2+.007; t=np.linspace(.28,2*np.pi-.28,70); X=np.stack([np.stack([(a+o)*np.sin(t),c-(r+o)*np.cos(t),np.full(70,z0+z)-.018*np.cos(t)],1) for z,o in((-.016,.014),(.0,.005),(.024,.001),(.031,.003),(.026,.0055),(.004,.012))],1); V,F,U=grid(X); vid=int(np.argmin(np.linalg.norm(P-[0,y1,z0+.01],axis=1))); return V,F,U.reshape(-1,4,2),vid
+    H=h.head; P=h.P[:NB]; z0=collar_z(h); g=Geo(); q=P[(np.abs(P[:,2]-z0-.02)<.012)&(np.abs(P[:,0])<.10)]; a=np.abs(q[:,0]).max()+.007; y0,y1=q[:,1].min(),q[:,1].max(); c=(y0+y1)/2; r=(y1-y0)/2+.007; t=np.linspace(.28,2*np.pi-.28,70); X=np.stack([np.stack([(a+o)*np.sin(t),c-(r+o)*np.cos(t),np.full(70,z0+z)-.018*np.cos(t)],1) for z,o in((-.016,.014),(.0,.005),(.024,.001),(.031,.003),(.026,.0055),(.004,.012))],1); V,F,U=grid(X); vid=int(np.argmin(np.linalg.norm(P-[0,y1,z0+.01],axis=1))); return V,F,U.reshape(-1,4,2),vid
 class W(Char):
     """kinds: f (woman, hair+coins), fs (woman, sheer scarf), m, ml (leader), mu (musician / guest man)"""
     def __init__(s,name,human,motion,kind,frames=(0,181),seed=0,stache=0.,propbone=None):
@@ -78,7 +82,8 @@ class W(Char):
             (V,F,U),(V2,F2,U2)=crown(h,seed); P.append(rigid(h,'crown',V,F,U,'gold')); P.append(rigid(h,'band',V2,F2,U2,'velvet'))
         else:
             import wear; wear.PLEAT=.055; V,F,U,p=trousers(h,1.22,.040); wear.PLEAT=0.; P.append(Part('trousers',V,F,U,'shal',p,near(V),0,.0,dict(mass=.30,bend=.40))); V,F,U,p=jacket(h); P.append(Part('jacket',V,F,U,'choxa',p,near(V),0,.0,dict(mass=.28,bend=.7)) if kind in('m','ml') else Part('jacket',V,F,U,'choxa',None,near(V)))
-            V,F,U=sash(h,9,seed,.032,.0165); P.append(Part('sash',V,F,U,'sash',None,near(V))); V,F,U=turban(h,3+seed,8,.030,True,.115); P.append(Part('turban',V,F,U,'turban',None,near(V))); V,F,U,vid=collar(h); P.append(rigid(h,'collar',V,F,U,'shirt',vid)); V,F,U=proxy(h,'hair_short02'); P.append(rigid(h,'shair',V,F,U,'shair'))
+            P[-1].attrs={'cut':smooth(V[:,2],collar_z(h)+.006,collar_z(h)+.012)}
+            V,F,U=sash(h,9,seed,.032,.0165); P.append(Part('sash',V,F,U,'sash',None,near(V))); V,F,U=jamadani(h,3+seed); P.append(Part('turban',V,F,U,'turban',None,near(V))); V,F,U,vid=collar(h); P.append(rigid(h,'collar',V,F,U,'shirt',vid)); V,F,U=proxy(h,'hair_short02'); P.append(rigid(h,'shair',V,F,U,'shair'))
             if stache: V,F,U=moustache(h,seed,stache); P.append(rigid(h,'stache',V,F,U,'stache'))
             if kind=='ml': V,F,U,p=dasmal(h); P.append(Part('dasmal',V,F,U,'dasmal',p,np.full(len(V),near(h.tail['finger2-3.R'][None])[0]),0,0,dict(mass=.05,bend=.02)))
         for nm,px in(('eyes','eyes_high-poly'),('brows','eyebrows_eyebrow001' if kind[0]=='f' else 'eyebrows_eyebrow006'),('lashes','eyelashes_eyelashes02' if kind[0]=='f' else 'eyelashes_eyelashes01')): V,F,U=proxy(h,px); P.append(rigid(h,nm,V,F,U,nm))

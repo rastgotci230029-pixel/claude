@@ -42,7 +42,7 @@ def rock_mat(name,a=(.20,.18,.155),b=(.42,.385,.33),lichen=.35,scale=1.):
     for k,vv in{'Base Color':c,'Roughness':.88,'Specular IOR Level':.25,'Normal':n.bump(h,.75,.022/scale)}.items(): n.set(n.b,k,vv)
     return m
 def soil_mat(name,a=(.105,.072,.045),b=(.25,.185,.125),gravel=1.):
-    m,n=mat(name); M=n.math; ob=n.coord('Object'); big=n.noise(1.6,ob,7,.62); peb=n.voro(48,ob); pc=n.voro(48,ob,out='Color'); peb2=n.voro(150,ob); fine=n.noise(260,ob,4,.7); pm=n.ramp(peb,[(.25,1),(.42,0)]); c=n.mix(n.ramp(big,[(.3,0),(.7,1)]),a,b); sp=n.new('ShaderNodeSeparateXYZ',i={0:pc}); sel=n.ramp(sp.outputs[0],[(.55,0),(.6,1)]); c=n.mix(M('MULTIPLY',M('MULTIPLY',pm,sel),gravel),c,n.mix(sp.outputs[1],(.16,.14,.12,1),(.38,.34,.28,1))); c=n.mix(M('MULTIPLY',fine,.4),c,tuple(x*.45 for x in a)); h=M('ADD',M('MULTIPLY',M('MULTIPLY',pm,sel),.9*gravel),M('ADD',M('MULTIPLY',n.ramp(peb2,[(.1,1),(.5,0)]),.35),M('MULTIPLY',fine,.35)))
+    m,n=mat(name); M=n.math; ob=n.coord('Object'); big=n.noise(1.6,ob,7,.62); peb=n.voro(48,ob); pc=n.voro(48,ob,out='Color'); peb2=n.voro(150,ob); fine=n.noise(260,ob,4,.7); pm=n.ramp(peb,[(.25,1),(.42,0)]); c=n.mix(n.ramp(big,[(.3,0),(.7,1)]),a,b); sp=n.new('ShaderNodeSeparateXYZ',i={0:pc}); sel=n.ramp(sp.outputs[0],[(.62,0),(.72,1)]); c=n.mix(M('MULTIPLY',M('MULTIPLY',pm,sel),gravel),c,n.mix(sp.outputs[1],(.095,.075,.055,1),(.235,.19,.145,1))); c=n.mix(M('MULTIPLY',fine,.4),c,tuple(x*.45 for x in a)); h=M('ADD',M('MULTIPLY',M('MULTIPLY',pm,sel),.9*gravel),M('ADD',M('MULTIPLY',n.ramp(peb2,[(.1,1),(.5,0)]),.35),M('MULTIPLY',fine,.35)))
     for k,vv in{'Base Color':c,'Roughness':.95,'Specular IOR Level':.15,'Normal':n.bump(h,.9,.007)}.items(): n.set(n.b,k,vv)
     return m
 def grass_mat(name,a=(.27,.205,.100),b=(.50,.42,.25)):

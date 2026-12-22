@@ -21,7 +21,8 @@ class Rig:
             R2=limb(('upperleg01.'+S,'lowerleg01.'+S),s.hip[S],s.knee[S],s.ank[S],t,np.array([0,-1.,0]),pole); pose['foot.'+S]=R2.T@Rf
         for S,(t,pole,Rh) in arms.items():
             e=np.array([0,1.,-.0]); R2=limb(('upperarm01.'+S,'lowerarm01.'+S),s.sho[S],s.elb[S],s.wri[S],t,e,pole)
-            if Rh is not None: pose['wrist.'+S]=R2.T@Rh
+            if Rh is not None:                     # share the forearm twist between lowerarm02 and the wrist
+                W=R2.T@Rh; ax=s.wri[S]-s.elb[S]; ax/=np.linalg.norm(ax); m_=np.array([W[2,1]-W[1,2],W[0,2]-W[2,0],W[1,0]-W[0,1]]); tw=2*math.atan2(m_@ax,1+np.trace(W)); tw=(tw+math.pi)%(2*math.pi)-math.pi; Tw=rot(ax,.62*tw); pose['lowerarm02.'+S]=Tw; pose['wrist.'+S]=Tw.T@W
         return pose,h.fk(pose,root)
     def shoe(s,G,S):
         """4x4 for klash object (built one = right foot; mirror for left)."""
@@ -102,11 +103,25 @@ def govend(rig,f,D=.62,amp=1.,ph=0.,lead=False):
     sp={'spine04':rx(.03),'spine02':rx(.03-.03*kick),'neck01':rx(.05),'head':rx(-.04+.05*math.sin(2*math.pi*c+.7))@rz(.10*math.sin(math.pi*c/3))}; G=rig.h.fk(sp,M); arms={}; hb=.028*math.sin(2*math.pi*c-.5)
     cx_=X+T*c/6
     for S in 'RL':
-        q=1 if S=='R' else -1; arms[S]=(np.array([cx_+q*(D/2-.022),.13+.05*kick,1.00+1.5*hb+.03*kick+HSH]),np.array([q*.5,-.7,-.8]),None)
+        q=1 if S=='R' else -1; arms[S]=(np.array([cx_+q*(D/2-.022),.13+.05*kick,1.00+1.5*hb+.03*kick+HSH]),np.array([q*.5,-.7,-.8]),clasp(rig,S,q,b))
     if lead:
         w=2*math.pi*c/2.; arms['R']=(np.array([cx_+.36+.10*math.cos(w),.16+.05*math.sin(w),1.74+.09*math.sin(w)]),np.array([.9,-.4,-.5]),None)
-    pose,G=rig.solve(M,sp,legs,arms,extra=HAND(rig)); return pose,G,bend
+    ex=dict(HAND(rig)); ex.update(CLASP(rig)); 
+    if lead: ex.update({k:v for k,v in HAND(rig).items() if k.endswith('.R')})
+    pose,G=rig.solve(M,sp,legs,arms,extra=ex); return pose,G,bend
 HSH=0.
+def _grips(rig):
+    if not hasattr(rig,'_gr'):
+        from human import Grip
+        rig._gr={S:Grip(rig.h,S) for S in 'RL'}
+    return rig._gr
+def clasp(rig,S,q,b):
+    """joined hands: palm to palm with the partner, the two hands crossing at about 50 degrees"""
+    k=.03*math.sin(2*math.pi*b); return _grips(rig)[S].aim((q*.10,q*.42+k,-.90),(q*1.,-.10,.10))
+def CLASP(rig):
+    """fingers folded round the partner's hand, thumb across the back"""
+    if not hasattr(rig,'_cl'): rig._cl={}; [rig._cl.update(_grips(rig)[S].pose(np.array([50,38,2,54,40,0,56,42,-2,56,44,-5,18,26,22,14,0],float))) for S in 'RL']
+    return rig._cl
 def HAND(rig):
     if not hasattr(rig,'_hp'):
         rig._hp={}
