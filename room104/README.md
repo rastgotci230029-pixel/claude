@@ -24,3 +24,7 @@ Flow: `PViCIsWoF2nemGD5Emvp`. Scribe transcription costs ~490 credits a minute a
 - `src/s1..s5.mjs` new episodes (remix earlier shots with `old()` + new shots), `src/s6.mjs` trailer, `src/kit2.mjs` emotions/props helpers, `src/mix2.py N`, `src/mix7.py` (trailer), `src/build2.sh N` -> `out/Room104_Mystery_EpN*.mp4`
 - Story: the shop's golden letter «ق» is stolen (Ep1), messages from the thief (Ep2), Hemin suspected (Ep3), Aram's secret + trap (Ep4), Dr. Sardar and the 40-year-old box, then «ژووری ٢٠٥» (Ep5). Clue planted from Ep2: the judge wears the thief's watch chain.
 - Pointing hands: index + thumb out (never a lone raised finger)
+
+## Third cut (spooky comedy, current)
+- One question: who took the golden letter? Ep1 blackout, Ep2 Hemin = "ghost", Ep3 Ako deleted the video, Ep4 trap + golden hand = Aram, Ep5 surprise graduation cards. Every scare has a silly explanation.
+- `src/h1..h5.mjs`, trailer `src/h6.mjs`, helpers `src/kit3.mjs`, `src/mix3.py N`, `src/mix8.py`, `src/build3.sh N` -> `out/Room104_Tarmay_EpN*.mp4`
