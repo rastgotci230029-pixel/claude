@@ -9,7 +9,7 @@ if hasattr(m,'post_setup'): m.post_setup(s)
 if a.threads: s.render.threads_mode='FIXED'; s.render.threads=a.threads
 if a.crop: r=s.render; r.use_border=r.use_crop_to_border=True; r.border_min_x,r.border_max_x,r.border_min_y,r.border_max_y=a.crop
 print('BUILD %.1fs'%(time.time()-t),flush=True)
-if a.save: bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'blend',f'shot{a.n}.blend'),compress=True)
+if a.save: bpy.context.preferences.filepaths.save_version=0; bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,'blend',f'shot{a.n}.blend'),compress=True)
 if not a.norender:
     out=a.out or os.path.join(ROOT,'renders',f's{a.n}'); os.makedirs(out,exist_ok=True); f0,f1,st=a.frames or (s.frame_start,s.frame_end,1)
     for f in range(f0,f1+1,st):

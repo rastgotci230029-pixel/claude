@@ -42,7 +42,7 @@ def main():
         x=grade(np.asarray(im),sh,f,H,W,np.random.default_rng(1000*int(sh)+f),sun.get(sh,{}).get(str(f)))
         if 's'+sh in L and sh in '1234' and not a.clean:
             if sh not in TL: TL[sh]=textlayer(L['s'+sh],H,W,1610 if sh=='1' else 1490)
-            t,sd=TL[sh]; e=lambda z:z*z*(3-2*z); al=e(np.clip((f-14)/16,0,1))*e(np.clip((n-8-f)/14,0,1)); x=x*(1-(.55 if sh=='1' else .42)*sd*al)[...,None]; x=x*(1-t*al)[...,None]+np.array([.975,.94,.86],np.float32)*(t*al)[...,None]
+            t,sd=TL[sh]; e=lambda z:z*z*(3-2*z); al=e(np.clip((f-14)/16,0,1))*e(np.clip((n-8-f)/14,0,1)); x=x*(1-(.55 if sh in '14' else .42)*sd*al)[...,None]; x=x*(1-t*al)[...,None]+np.array([.975,.94,.86],np.float32)*(t*al)[...,None]
         fd=1.
         if sh=='1': fd=min(1,(f+1)/14)
         if sh=='4': fd=min(1,(f+2)/9)
