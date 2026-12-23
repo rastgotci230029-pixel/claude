@@ -8,7 +8,7 @@ export {createCanvas,loadImage,Path2D};
 export const cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t, sin=Math.sin, cos=Math.cos;
 export const E={lin:t=>t,io:t=>t*t*(3-2*t),out:t=>1-(1-t)**3,in:t=>t**3,back:t=>1+2.70158*(t-1)**3+1.70158*(t-1)**2,ant:t=>t*t*(2.70158*t-1.70158),el:t=>t<=0?0:t>=1?1:2**(-9*t)*sin((t*9-.75)*TAU/3)+1,bounce:t=>{const n=7.5625,d=2.75;return t<1/d?n*t*t:t<2/d?n*(t-=1.5/d)*t+.75:t<2.5/d?n*(t-=2.25/d)*t+.9375:n*(t-=2.625/d)*t+.984}};
 // keyframes: K(t,[[time,value,ease],...]); value may be number or array
-export function K(t,ks){ if(t<=ks[0][0])return ks[0][1]; for(let i=1;i<ks.length;i++) if(t<ks[i][0]){const [a,va]=ks[i-1],[b,vb,e]=ks[i],u=(E[e||'io'])((t-a)/(b-a)); return Array.isArray(va)?va.map((v,j)=>mix(v,vb[j],u)):mix(va,vb,u)} return ks[ks.length-1][1]}
+export function K(t,ks){ if(t<=ks[0][0])return ks[0][1]; for(let i=1;i<ks.length;i++) if(t<ks[i][0]){const [a,va]=ks[i-1],[b,vb,e]=ks[i],u=(E[e||'io'])((t-a)/(b-a)); if(!Array.isArray(va))return mix(va,vb,u);const o=va.map((v,j)=>mix(v,vb[j],u));if(o.length===2){const w=Math.sin(cl((t-a)/(b-a))*Math.PI)*.16,dx=vb[0]-va[0],dy=vb[1]-va[1];o[0]+=dy*w;o[1]-=Math.abs(dx)*w}return o} return ks[ks.length-1][1]}
 export const hash=n=>{const s=sin(n*127.1+311.7)*43758.5453;return s-Math.floor(s)};
 export const wob=(t,f,s=0)=>sin(t*f*TAU+s*1.7)*.6+sin(t*f*1.7*TAU+s*3.1)*.4;
 export const hit=(t,t0,f=5,d=6)=>t<t0?0:Math.exp(-(t-t0)*d)*sin((t-t0)*f*TAU);          // ringing after an impact
@@ -21,13 +21,17 @@ export function fill(c,p,col,lw=8,ink=INK){c.fillStyle=col;c.fill(p);if(lw){c.li
 export function clip(c,p,f){c.save();c.clip(p);f();c.restore()}
 export function line(c,P,w,col=INK){c.strokeStyle=col;c.lineWidth=w;c.lineCap=c.lineJoin='round';c.stroke(P instanceof Path2D?P:blob(P,false))}
 export function text(c,s,x,y,size,col,{font='Bold',max=1e9,al='center'}={}){c.save();c.direction='rtl';c.textAlign=al;c.textBaseline='middle';c.font=`${size}px ${font}`;const w=c.measureText(s).width;if(w>max){size*=max/w;c.font=`${size}px ${font}`}c.fillStyle=col;c.fillText(s,x,y);c.restore()}
-// ---- bendable limb: two-bone reach drawn as ONE smooth curve, so it can never come apart ----
-export function limb(c,a,b,len,bend,w,col,{lw=8,hi=true,w2}={}){
-  let dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1; const l=len/2, st=Math.max(1,d/len), h=Math.sqrt(Math.max(0,(l*st)**2-(d/2)**2))*bend, m=[(a[0]+b[0])/2-dy/d*h,(a[1]+b[1])/2+dx/d*h];
-  const q=[m[0]*1.72-(a[0]+b[0])*.36,m[1]*1.72-(a[1]+b[1])*.36], p=new Path2D(); p.moveTo(...a);p.quadraticCurveTo(...q,...b); w=w/Math.sqrt(st);
-  c.lineCap='round';c.lineJoin='round';c.strokeStyle=INK;c.lineWidth=w+lw*2;c.stroke(p);c.strokeStyle=col;c.lineWidth=w;c.stroke(p);
-  if(hi){c.save();c.translate(-w*.17,-w*.10);c.strokeStyle=shade(col,.20);c.lineWidth=w*.20;c.stroke(p);c.restore()}
-  return Math.atan2(b[1]-q[1],b[0]-q[0])}
+// ---- drawn limb: a real elbow / knee, tapered like flesh inside cloth, creases where it folds ----
+export function limb(c,a,b,len,bend,w,col,{lw=8,hi=true,taper=.72,crease=true}={}){
+  const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,st=Math.max(1,d/len),l=len/2*st,h=bend===0?0:Math.sqrt(Math.max(0,l*l-d*d/4))*Math.sign(bend||1),e=[(a[0]+b[0])/2-dy/d*h,(a[1]+b[1])/2+dx/d*h],fold=cl(h/l);
+  const N=30,P=[],k=.30,p1=[mix(e[0],a[0],k),mix(e[1],a[1],k)],p2=[mix(e[0],b[0],k),mix(e[1],b[1],k)];
+  for(let i=0;i<=N;i++){const u=i/N;let q;if(u<.36){const v=u/.36;q=[mix(a[0],p1[0],v),mix(a[1],p1[1],v)]}else if(u<.64){const v=(u-.36)/.28,m=1-v;q=[m*m*p1[0]+2*m*v*e[0]+v*v*p2[0],m*m*p1[1]+2*m*v*e[1]+v*v*p2[1]]}else{const v=(u-.64)/.36;q=[mix(p2[0],b[0],v),mix(p2[1],b[1],v)]}
+    const bulge=1+.07*Math.sin(cl(u/.5)*Math.PI)+.05*Math.sin(cl((u-.5)/.5)*Math.PI)+fold*.10*Math.exp(-(((u-.5)/.10)**2));P.push([q[0],q[1],w*mix(1.04,taper,u)*bulge/Math.sqrt(st)])}
+  const run=(ex,q,i0=0,i1=N,ox=0,oy=0,f=1)=>{c.strokeStyle=q;c.lineCap='round';for(let i=i0;i<i1;i++){c.lineWidth=(P[i][2]+P[i+1][2])/2*f+ex;c.beginPath();c.moveTo(P[i][0]+ox,P[i][1]+oy);c.lineTo(P[i+1][0]+ox,P[i+1][1]+oy);c.stroke()}};
+  run(lw*2,INK);run(0,col);
+  if(hi){run(0,shade(col,.17),2,11,-w*.17,-w*.12,.17);run(0,shade(col,.17),19,27,-w*.13,-w*.10,.15)}
+  if(crease&&fold>.22){const nx=(a[0]+b[0])/2-e[0],ny=(a[1]+b[1])/2-e[1],n=Math.hypot(nx,ny)||1,X=nx/n,Y=ny/n,r=w*.40;c.strokeStyle=shade(col,-.42);c.lineWidth=4.5;for(const g of[-.36,.36]){const tx=-Y*g*w,ty=X*g*w;c.beginPath();c.moveTo(e[0]+X*r*1.25+tx*.5,e[1]+Y*r*1.25+ty*.5);c.quadraticCurveTo(e[0]+X*r*.6+tx*.9,e[1]+Y*r*.6+ty*.9,e[0]+X*r*-.05+tx*1.15,e[1]+Y*r*-.05+ty*1.15);c.stroke()}}
+  return Math.atan2(b[1]-e[1],b[0]-e[0])}
 export function hand(c,x,y,ang,pose,skin,s=1,flip=1){
   c.save();c.translate(x,y);c.rotate(ang);c.scale(s,s*flip);const F={open:[[34,-22,66,-34],[40,-7,78,-12],[40,9,76,12],[34,23,62,32]],relax:[[30,-16,58,-14],[34,-3,66,-1],[33,10,62,12],[28,20,50,22]],fist:[[28,-16,34,-16],[31,-4,38,-4],[30,8,37,8],[26,19,32,19]],point:[[32,-14,88,-18],[31,-2,38,-2],[30,9,37,9],[26,20,32,20]],thumb:[[28,-10,35,-10],[31,2,38,2],[30,13,36,13],[26,23,31,23]],hold:[[30,-14,44,-6],[33,-2,48,4],[32,10,46,14],[27,20,40,23]]}[pose]||[], T={open:[8,-26,24,-58],relax:[10,-24,34,-38],fist:[10,-20,32,-28],point:[10,-22,38,-32],thumb:[6,-22,10,-66],hold:[10,-24,38,-28]}[pose];
   const seg=(q,w,col)=>{c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(q[0],q[1]);c.lineTo(q[2],q[3]);c.stroke()}; const palm=ell(14,3,31,31);
@@ -102,17 +106,18 @@ export function actor(c,n,x,y,s,P,o={}){const C=CAST[n],k=C.tall||1,A={}; c.save
   const FL=P.fl||[-46,0],FR=P.fr||[46,0],foot=(p,a,dir)=>{c.save();c.translate(p[0],p[1]);c.rotate(a||0);fill(c,blob([[-30,-34],[10,-38],[34,-22],[62*1,-16],[66,2],[-32,2]]),C.shoe,8);line(c,[[-30,-3],[64,-3]],7,shade(C.shoe==='#ffffff'?'#d8453b':C.shoe,-.35));c.restore()};
   const arm=(S,T,b,pose,back)=>{const a=[sh[0]+S*(86*(C.wide||1)*(C.girl?.86:1)),sh[1]+16],h=[sh[0]+T[0],sh[1]+T[1]],ws=(C.girl?44:50)*(C.wide||1),tc=n==='aram'?'#efe7d8':n==='hemin'?'#d9643f':C.top;const g=limb(c,a,h,236,b,ws,back?shade(tc,-.12):tc);if(n==='hemin'){/*checked cuff*/}
     A[S<0?'L':'R']=[h[0]+cos(g)*26,h[1]+sin(g)*26];const pr=S<0?P.pl:P.pr;c.save();c.translate(...A[S<0?'L':'R']);if(pr)pr(c,g);c.restore();
-    c.save();c.translate(...h);c.rotate(g);fill(c,rr(-14,-ws*.58,22,ws*1.16,8),n==='aram'?C.skin:shade(tc,-.25),7);c.restore();hand(c,h[0]+cos(g)*8,h[1]+sin(g)*8,g+(S<0?P.wl||0:P.wr||0),pose,C.skin,.92,S<0?-1:1)};
-  if(P.legs){const L=(f,sd,cc)=>{limb(c,[hp[0]+sd*34,hp[1]+14],[f[0],f[1]-26],(P.fl?325:302)*k,P.kb??-1,C.girl?52:60,cc);foot(f,f[2])};L(FL,-1,shade(C.pants,-.12));L(FR,1,C.pants)}
+    c.save();c.translate(...h);c.rotate(g);fill(c,rr(-14,-ws*.46,24,ws*.92,9),n==='aram'?C.skin:shade(tc,-.25),7);c.restore();hand(c,h[0]+cos(g)*8,h[1]+sin(g)*8,g+(S<0?P.wl||0:P.wr||0),pose,C.skin,.92,S<0?-1:1)};
+  if(P.legs){const L=(f,sd,cc)=>{limb(c,[hp[0]+sd*34,hp[1]+14],[f[0],f[1]-26],(P.fl?336:300)*k,P.kb??-1,C.girl?58:66,cc,{taper:.66});foot(f,f[2])};L(FL,-1,shade(C.pants,-.12));L(FR,1,C.pants)}
   if(P.backL)arm(-1,P.L,P.bl,P.hl,true); if(P.backR)arm(1,P.R,P.brr,P.hr,true);
   if(n==='ako')fill(c,blob([[sh[0]-104,sh[1]+20],[sh[0]-128,sh[1]+110],[sh[0]-116,hp[1]+10],[sh[0]+112,hp[1]+10],[sh[0]+124,sh[1]+110],[sh[0]+100,sh[1]+20]]),'#d2553c');
-  limb(c,[sh[0],sh[1]+6],[hd[0],hd[1]+96],90,0,56,shade(C.skin,-.1),{hi:false}); torso(c,n,sh,hp,P);
+  limb(c,[sh[0],sh[1]+6],[hd[0],hd[1]+96],90,0,54,shade(C.skin,-.1),{hi:false,taper:1,crease:false}); torso(c,n,sh,hp,P);
   if(n==='ako')for(const q of[-1,1])line(c,[[sh[0]+q*60,sh[1]-16],[sh[0]+q*72,sh[1]+70]],20,'#0d1838'),line(c,[[sh[0]+q*60,sh[1]-16],[sh[0]+q*72,sh[1]+70]],9,'#d2553c');
   c.save();c.translate(hd[0],hd[1]+100);c.rotate(P.tilt);c.scale(1-(P.hs||0)*.5,1+(P.hs||0));c.translate(0,-100);head(c,n,P);c.restore();
   if(!P.backL)arm(-1,P.L,P.bl,P.hl); if(!P.backR)arm(1,P.R,P.brr,P.hr);
   c.restore();return A}
 /** running / walking cycle */
-export function gait(t,sp,amp=1){const p=t*sp*TAU,f=(q)=>[cos(q)*120*amp,-Math.max(0,sin(q))*95*amp,sin(q)>0?-.5*sin(q):0];return{fl:f(p),fr:f(p+Math.PI),bob:-Math.abs(sin(p))*26*amp+10,L:[-60-cos(p)*110*amp,110-Math.abs(cos(p))*50*amp],R:[60+cos(p)*110*amp,110-Math.abs(cos(p))*50*amp],lean:34*amp,tilt:sin(p*2)*.05,ha:cos(p*2)*.6,hl:'fist',hr:'fist',kb:-1,sq:sin(p*2)*.03}}
+export function gait(t,sp,amp=1,run=1){const p=((t*sp)%1+1)%1,f=q=>{q=(q+1)%1;const S=run?.38:.58;if(q<S){const u=q/S;return[mix(128,-128,u)*amp,0,u<.18?-.30*(1-u/.18):u>.7?(u-.7)*1.6:0]}const u=(q-S)/(1-S),l=sin(u*Math.PI);return[mix(-128,128,E.io(u))*amp,-l*(run?120:58)*amp-(run?18*sin(u*Math.PI*2)*(u<.5?1:.2):0),mix(.75,-.35,u)]};
+  const c1=cos(p*TAU),up=run?-Math.abs(sin(p*TAU*1+.5))*38*amp:-Math.abs(cos(p*TAU))*12;return{fl:f(p),fr:f(p+.5),bob:up+(run?14:4),L:[-34-c1*92*amp,(run?92:176)-Math.max(0,-c1)*(run?66:20)],R:[34+c1*92*amp,(run?92:176)-Math.max(0,c1)*(run?66:20)],bl:1,brr:1,lean:(run?44:12)*amp,tilt:sin(p*TAU*2)*.045,ha:cos(p*TAU*2)*(run?.8:.3),hl:run?'fist':'relax',hr:run?'fist':'relax',kb:-1,sq:sin(p*TAU*2+.6)*(run?.045:.015)}}
 // ---- Kel: the brand drawing itself, cut into rig parts; free arm redrawn as a bendable limb ----
 let KEL; const Q=2; // reference px = 2 x coordinates below
 export async function loadKel(){const im=await loadImage(`${ROOT}/assets/kel/reference/Kel_reference.png`),w=im.width,h=im.height,cut=(P,neg)=>{const k=createCanvas(w,h),c=k.getContext('2d');c.drawImage(im,0,0);c.globalCompositeOperation=neg?'destination-out':'destination-in';const L=neg?P:[P];if(neg){for(const p of L){c.fill(poly(p.map(q=>[q[0]*Q,q[1]*Q])))}}else c.fill(poly(P.map(q=>[q[0]*Q,q[1]*Q])));return k};
@@ -124,20 +129,24 @@ export async function loadKel(){const im=await loadImage(`${ROOT}/assets/kel/ref
   const armP=[[560,850],[600,830],[760,830],[775,960],[760,1000],[735,1200],[570,1200],[574,1040],[600,1010],[612,985],[575,905]];
   const hk=cut2(headP);{const c=hk.getContext('2d');c.globalCompositeOperation='destination-out';for(const e of[earR.slice(2,7),earL.slice(0,2).concat(earL.slice(4))])c.fill(poly(e.map(q=>[q[0]*Q,q[1]*Q])))}
   const bd=cut2([headP],true);{const c=bd.getContext('2d');c.globalCompositeOperation='destination-over';c.scale(Q,Q);fill(c,blob([[205,470],[470,440],[476,560],[400,660],[292,690],[214,600]]),'#dca566',6)}
+  const LP=[[150,1050],[352,1050],[352,1210],[346,1660],[-5,1660],[-5,1370],[160,1300]],RP=[[348,1050],[578,1050],[578,1205],[612,1210],[612,1300],[725,1420],[725,1660],[470,1660],[470,1400],[352,1200]];
+  const legL=cut2(LP),legR=cut2(RP);for(const cv of[bd]){const c=cv.getContext('2d');c.globalCompositeOperation='destination-out';c.fill(poly([[-5,1112],[576,1112],[576,1204],[760,1204],[760,1660],[-5,1660]].map(q=>[q[0]*Q,q[1]*Q])))}
   const b2=createCanvas(w,h);{const c=b2.getContext('2d');c.drawImage(bd,0,0);c.globalCompositeOperation='destination-out';c.fill(poly(armP.map(q=>[q[0]*Q,q[1]*Q])));c.globalCompositeOperation='destination-over';c.scale(Q,Q);fill(c,poly([[524,840],[740,820],[738,960],[700,1030],[540,1040]]),'#17314f',6)}
-  KEL={head:hk,body:bd,body2:b2,earR:cut2(earR),earL:cut2(earL),w,h}}
+  KEL={head:hk,body:bd,body2:b2,earR:cut2(earR),earL:cut2(earL),legL,legR,w,h}}
 /** P:{tilt,hy,ear,earA,joy,lid,open,sq,rot,arm:[x,y]|null,hand,bend} units of reference/2 ; origin = feet centre */
 export function kel(c,x,y,s,P={},o={}){const {tilt=0,hy=0,ear=0,lid=1,open=0,sq=0,rot=0,arm=null,hand:hp='open',bend=1,joy=0,wide=0,worry=0}=P;c.save();c.translate(x,y);if(!o.noshadow){c.fillStyle='rgba(10,16,40,.22)';c.fill(ell(0,4,330*s,34*s))}c.scale(s*(o.flip?-1:1)*(1-sq*.6),s*(1+sq));c.translate(0,P.y||0);if(rot)c.rotate(rot);c.translate(-370,-1640);
-  const D=k=>c.drawImage(k,0,0,KEL.w/Q,KEL.h/Q); D(arm?KEL.body2:KEL.body);
+  const D=k=>c.drawImage(k,0,0,KEL.w/Q,KEL.h/Q); const gl=P.gait===undefined?null:P.gait*TAU,la=gl===null?(P.la||0):sin(gl)*.42,ra=gl===null?(P.ra||0):-sin(gl)*.42,lift=q=>gl===null?0:Math.max(0,q)*46;
+  for(const[k,px,a,q]of[[KEL.legL,262,la,cos(gl||0)],[KEL.legR,432,ra,-cos(gl||0)]]){c.save();c.translate(px,1090);c.rotate(-a);c.translate(-px,-1090-lift(q));D(k);c.restore()}
+  c.save();c.translate(370,1090);c.rotate((P.lean||0)+(gl===null?0:sin(gl*2)*.018));c.scale(1,1+(P.br||0));c.translate(-370,-1090-(gl===null?0:Math.abs(cos(gl))*14));D(arm?KEL.body2:KEL.body);
   c.save();c.translate(350,570);c.rotate(tilt);c.translate(-350,-570+hy);
   for(const[k,px,py,g]of[[KEL.earR,452,322,1],[KEL.earL,190,318,-1]]){c.save();c.translate(px,py);c.rotate(-ear*.5*g+(P.earA||0)*g);c.translate(-px,-py);D(k);c.restore()} D(KEL.head);
   const fur='#dca566',cre='#efd3a2';
   if(lid<.35||joy){for(const[ex,ey,ew]of[[214,372,26],[366,374,46]]){c.fillStyle=ex>300?cre:fur;c.fill(ell(ex,ey,ew+6,27));const g=new Path2D();g.moveTo(ex-ew*.85,ey+(joy?7:0));g.quadraticCurveTo(ex,ey+(joy?-16:14),ex+ew*.85,ey+(joy?7:0));line(c,g,8,'#071230')}}
   else if(wide){for(const[ex,ey,ew]of[[214,368,25],[366,370,40]]){fill(c,ell(ex,ey,ew,36),'#fff',7,'#071230');c.fillStyle='#071230';c.fill(ell(ex+(P.lx||0)*8,ey+2,11,13));c.fillStyle='#fff';c.fill(ell(ex-4+(P.lx||0)*8,ey-4,4))}}
-  if(open>.05){const g=blob([[222,488],[262,484],[304,478],[298,488+open*34],[262,498+open*52],[228,492+open*30]]);fill(c,g,'#5b1524',7,'#071230');clip(c,g,()=>{c.fillStyle='#e0656b';c.fill(ell(264,504+open*44,30,open*22+4))})}
+  if(open>.05){const wd=P.mw??.5,o1=open,g=blob([[262-46*(.7+wd*.5),486],[262,484],[262+46*(.7+wd*.5),476],[262+38*(.7+wd*.5),488+o1*34],[262,498+o1*52],[262-36*(.7+wd*.5),492+o1*30]]);fill(c,g,'#5b1524',7,'#071230');clip(c,g,()=>{c.fillStyle='#e0656b';c.fill(ell(264,504+open*44,30,open*22+4))})}
   c.restore();
-  if(arm){const a=[642,836],b=[642+arm[0],836+arm[1]],g=limb(c,a,b,330,bend,118,'#1a5cb0',{lw:7});c.save();c.translate(...b);c.rotate(g);fill(c,rr(-22,-66,46,132,16),'#17314f',7);c.restore();if(P.prop){c.save();c.translate(b[0]+cos(g)*50,b[1]+sin(g)*50);P.prop(c,g);c.restore()}hand(c,b[0]+cos(g)*28,b[1]+sin(g)*28,g+(P.wr||0),hp,fur,2.0,hp==='thumb'?1:-1)}
-  c.restore()}
+  if(arm){const a=[648,790],b=[642+arm[0],836+arm[1]],g=limb(c,a,b,350,bend,128,'#1a5cb0',{lw:7,taper:.74});c.save();c.translate(...b);c.rotate(g);fill(c,rr(-24,-56,48,112,16),'#17314f',7);c.restore();if(P.prop){c.save();c.translate(b[0]+cos(g)*50,b[1]+sin(g)*50);P.prop(c,g);c.restore()}hand(c,b[0]+cos(g)*28,b[1]+sin(g)*28,g+(P.wr||0),hp,fur,2.0,hp==='thumb'?1:-1)}
+  c.restore();c.restore()}
 // ---- finishing: paper grain, vignette ----
 let GR,VG; export function finish(c,f){if(!GR){GR=createCanvas(700,700);const g=GR.getContext('2d'),d=g.createImageData(700,700);for(let i=0;i<d.data.length;i+=4){const v=128+(hash(i*.37)-.5)*46+(hash(Math.floor(i/4/700/3)*91+Math.floor((i/4%700)/3))-.5)*26;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}g.putImageData(d,0,0);VG=createCanvas(W,H);const v=VG.getContext('2d'),r=v.createRadialGradient(W/2,H*.47,H*.34,W/2,H*.5,H*.66);r.addColorStop(0,'rgba(10,14,40,0)');r.addColorStop(1,'rgba(10,14,40,.42)');v.fillStyle=r;v.fillRect(0,0,W,H)}
   c.save();c.globalCompositeOperation='overlay';c.globalAlpha=.34;const j=Math.floor(f/3),ox=hash(j)*200|0,oy=hash(j+5)*200|0;for(let y=-oy;y<H;y+=700)for(let x=-ox;x<W;x+=700)c.drawImage(GR,x,y);c.restore();c.drawImage(VG,0,0)}
