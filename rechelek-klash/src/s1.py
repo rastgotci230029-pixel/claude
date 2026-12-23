@@ -73,7 +73,7 @@ def build(s,quick=False):
     V,F,U=grid(np.stack([ball+.0315*np.stack([np.sin(p)*np.cos(t:=np.linspace(0,2*np.pi,33)),np.sin(p)*np.sin(t),np.cos(p)+0*t],1) for p in np.linspace(0,np.pi,17)])); gb.add(V,F,0,U,.5); gb.build('ThreadBall',[ym],{'dirt':np.zeros(gb.n)})
     extras(s,ym,wool)
     # ---- table, cloth, room
-    mesh('Table',[(-.9,-.62,0),(.9,-.62,0),(.9,.6,0),(-.9,.6,0),(-.9,-.62,-.05),(.9,-.62,-.05),(.9,.6,-.05),(-.9,.6,-.05)],np.array([[0,1,2,3],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]),[wood_mat('TableWood',(.035,.016,.008),(.17,.085,.04),0,1.3,.45)],smooth=False)
+    mesh('Table',[(-.9,-.62,-.003),(.9,-.62,-.003),(.9,.6,-.003),(-.9,.6,-.003),(-.9,-.62,-.05),(.9,-.62,-.05),(.9,.6,-.05),(-.9,.6,-.05)],np.array([[0,1,2,3],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]),[wood_mat('TableWood',(.035,.016,.008),(.17,.085,.04),0,1.3,.45)],smooth=False)
     x=np.linspace(-1,1,140); yy=np.linspace(0,1,120); X,Y=np.meshgrid(x*.42,yy*.80-.40,indexing='ij'); Zc=.004+.0028*np.sin(X*42+3*np.sin(Y*13))*np.sin(Y*27+X*8)+.002*np.sin(X*90+Y*33); V,F,uv=grid(np.stack([X,Y,Zc],-1)); mesh('Kilim',V,F,[kilim_mat('Kilim')],uv=uv*[.84,.80])
     mesh('Wall',[(-3,-1.5,-1),(3,-1.5,-1),(3,-1.5,2.5),(-3,-1.5,2.5)],np.array([[0,1,2,3]]),[plaster_mat('MudWall',(.30,.20,.12))],smooth=False)
     # chest silhouette of the weaver, far out of focus
