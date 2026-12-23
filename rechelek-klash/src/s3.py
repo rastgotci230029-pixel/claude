@@ -66,11 +66,11 @@ def build(s):
     pt=petal_mat('RosePetal',(.62,.03,.06)); pw=petal_mat('WhitePetal',(.86,.74,.66)); src=[]
     for k,mm in enumerate((pt,pw)): a=np.meshgrid(np.linspace(-1,1,7),np.linspace(0,1,7),indexing='ij'); w=np.sin(np.pi*np.clip(a[1],.06,.97))**.6; V,F,U=grid(np.stack([a[0]*w*.012,a[1]*.026-.013,.006*(a[0]*w)**2+.004*np.sin(a[1]*3)],-1)); o=mesh(f'Petal{k}',V,F,[mm]); o.location=(0,-60,-90); src.append(o)
     for i in range(190):
-        o=inst(s,src[i%2],(0,0,0),(0,0,0),rng.uniform(.8,1.5),'petal'); px,py,pz=rng.uniform(-3.2,3.2),rng.uniform(-5.,4.),rng.uniform(.3,5.2); vz=rng.uniform(.38,.62); ph=rng.random(4)*6.28; o.rotation_mode='XYZ'
+        o=inst(s,src[i%2],(0,0,0),(0,0,0),rng.uniform(.8,1.5),'petal'); px,py,pz=rng.uniform(-3.2,3.2),rng.uniform(-5.,4.),rng.uniform(.3,5.2); px+=(1.9 if px>.25 else -1.9)*(py<.6)*(abs(px-.25)<1.05); vz=rng.uniform(.38,.62); ph=rng.random(4)*6.28; o.rotation_mode='XYZ'
         for f in range(-6,FR+12,12): t=f/FPS; o.location=(px+.16*math.sin(1.3*t+ph[0])+.10*t,py+.12*math.sin(1.1*t+ph[1]),(pz-vz*t-.02)%5.2+.02); o.rotation_euler=(ph[2]+2.6*t,ph[3]+1.9*t,ph[0]+t); jump=f>-6 and ((pz-vz*t)%5.2)>((pz-vz*(t-12/FPS))%5.2); o.keyframe_insert('location',frame=f); o.keyframe_insert('rotation_euler',frame=f)
         for fc in curves(o):
             for kp in fc.keyframe_points: kp.interpolation='LINEAR'
-    dust(s,(0,.4,.8),(6,5.,1.9),520,.0011,FR,5,drift=(.03,.0,.012),color=(1,.80,.55))
+    dust(s,(0,1.15,.8),(6,3.6,1.9),420,.0011,FR,5,drift=(.03,.0,.012),color=(1,.80,.55))
     sky(s,SUN,((1.0,.47,.17),(.60,.30,.27),(.115,.13,.28),(1.,.47,.14),(1.,.46,.26)),.80,1.0,1.2,8.1); sunlamp(s,SUN,8.5,(1,.52,.22),1.5); area(s,(2.2,-8.5,4.2),(0,.5,1.),4.,210,(.80,.80,1.)); area(s,(-3.6,-4.8,3.4),(0,0,1.),1.2,95,(1,.66,.36)); area(s,(3.8,-4.6,3.4),(0,0,1.),1.2,80,(1,.66,.36))
     fogify(SUN,(.46,.32,.32,1),(1.,.54,.23,1),.0013,z0=-30,H=70.,near=8.,haze=.00020)
     c=camera(s,36,2.8); c.data.dof.aperture_blades=0

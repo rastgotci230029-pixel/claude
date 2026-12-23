@@ -6,3 +6,4 @@ previews/s*/
 assets/fonts/*.ttf
 __pycache__/
 audio/*.wav
+blend/shot3_full.blend

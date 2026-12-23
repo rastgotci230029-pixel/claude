@@ -227,7 +227,13 @@ class Char:
             if shoes:                      # drop what the shoe covers: everything more than 1 cm under the mouth line, and all of the toes
                 import klash
                 for S in 'RL': fit=s.fit(S); q=fit['L']; k=fit['w']; y=np.clip(q[:,1],0,klash.L-1e-3); inside=(q[:,2]-klash.Z0-klash.spring(y)<klash.edge(y)-.010)|(q[:,1]>klash.YO-.004); j=np.nonzero(k)[0]; sock[j[inside]]=False
-            for nm,k,m,sb in(('skin',keep,skin,1),('sock',sock,mats['sock'],1)):
+            layers=[('skin',keep,skin,1),('sock',sock,mats['sock'],1)]
+            if 'choxa' in mats and s.kind[0]=='m':      # cloth underlayer: whatever shows through a stretched shoulder is still jacket
+                from wed import collar_z
+                un=(idx<NB)&(P[:,2]>H['upperleg01.R'][2]+.06)&(P[:,2]<collar_z(h)+.004)
+                un&=np.abs(P[:,0])<abs(H['wrist.L'][0])-.07
+                layers.append(('under',un,mats['choxa'],1))
+            for nm,k,m,sb in layers:
                 # keep full vertex list so the cache indices match, but only the wanted faces
                 F=h.F[k[h.F].all(1)]; U=h.U[k[h.F].all(1)]; o=mesh(f'{s.name}_{nm}{tag}',P[:NB],F,[m],uv=U.reshape(-1,2)); a=o.data.attributes.new('rest','FLOAT_VECTOR','POINT'); a.data.foreach_set('vector',P[:NB].astype(np.float32).ravel())
                 for q in('knk','along','back'): o.data.attributes.new(q,'FLOAT','POINT')
