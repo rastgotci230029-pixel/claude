@@ -3,3 +3,4 @@ shot 5: 4287s wall, 105 frames
 shot 1: 7368s wall, 150 frames
 shot 2: 6172s wall, 180 frames
 shot 3: 10207s wall, 180 frames
+shot 6: 626s wall, 105 frames
