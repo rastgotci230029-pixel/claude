@@ -1,7 +1,8 @@
 // shared acting + staging helpers for episodes 2-5
 import {W,H,FPS,INK,E,K,cl,mix,sin,cos,TAU,hash,hit,wob,shade,blob,poly,rr,ell,fill,clip,line,text,createCanvas,actor,hand,alive,gait,kel,loadKel,viseme,CAST,ROOT} from './engine.mjs';
 import * as S from './sets.mjs'; import fs from 'fs'; await loadKel();
-CAST.kel={bar:'#F29236'}; CAST.judge={...CAST.aram,skin:'#e3b088',top:'#3a4a78',pants:'#2b3350',bar:'#8f6bb0'}; CAST.fresh={...CAST.nazdar,bar:'#e0698f'};
+CAST.kel={bar:'#F29236'}; CAST.judge={...CAST.aram,style:'aram',tstyle:'registrar',skin:'#e3b088',top:'#3a4a78',sleeve:'#3a4a78',pants:'#2b3350',bar:'#8f6bb0',hair:'#55555f',st:'#4a4a54'}; CAST.fresh={...CAST.nazdar,style:'rezan',tstyle:'registrar',hair:'#241a1c',top:'#e07a5f',skin:'#eebf98',bar:'#e0698f'};
+for(const n of['hemin','ako','rezan','diyar','nazdar'])CAST['g_'+n]={...CAST[n],style:n,tstyle:'gown',top:'#1f4076',sleeve:'#1f4076',pants:'#1b2a4a',shoe:'#1c1c26'};
 const WD=JSON.parse(fs.readFileSync(`${ROOT}/audio/words.json`,'utf8'));
 export const L=(who,n,at,txt)=>{const l=WD[who+'B'][n];return{id:who+n,who,f:who+'B',a:l.a,b:l.b,at,txt,w:l.w}};
 const VM={'ا':'A','ە':'A','ێ':'E','ی':'E','ۆ':'O','و':'U','م':'M','ب':'M','پ':'M','ف':'F','ڤ':'F'};
@@ -22,10 +23,11 @@ export const pool=(c,x,y,r,edge='#46508a',core='#fff4d6')=>{c.save();c.globalCom
 export const dust=(c,t,n=30,a=.6)=>{for(let i=0;i<n;i++){const x=hash(i)*W+sin(t*.6+i)*40,y=((hash(i+30)*1500+t*(14+hash(i)*20))%1500)+200;c.globalAlpha=a*(.4+.6*Math.abs(sin(t*1.3+i)));c.fillStyle='#fff6d8';c.fill(ell(x,y,2+hash(i+9)*4))}c.globalAlpha=1};
 export const burst=(c,x,y,u,col='#FDB745',n=11,r=200)=>{if(u<=0||u>=1)return;for(let i=0;i<n;i++){const a=i/n*TAU,d=r*E.out(u);line(c,[[x+cos(a)*d*.6,y+sin(a)*d*.6],[x+cos(a)*d,y+sin(a)*d]],13*(1-u)+1,col)}};
 export const confetti=(c,t,n=60)=>{for(let i=0;i<n;i++){const y=((hash(i)*1.2+t*(.18+hash(i+3)*.22))%1.2-.1)*H;c.save();c.translate(hash(i+7)*W+sin(t*2+i)*36,y);c.rotate(t*3+i);c.scale(1,cos(t*5+i));fill(c,rr(-13,-8,26,16,2),['#2C6AB4','#F29236','#ED403B','#59a36b','#fff'][i%5],0);c.restore()}};
-export const shop=(c,t,px=0,blur=0,on=true)=>{S.layer(c,'wall',S.shopWall,-px*.35,0,blur);S.layer(c,'mid'+on,g=>S.shopMid(g,on),-px*.6,0,blur);S.lamps(c,t,on)};
+export let MODE={m:'day'};
+export const shop=(c,t,px=0,blur=0,on=true)=>{S.layer(c,'wall'+MODE.m,g=>S.shopWall(g,MODE.m),-px*.35,0,blur);S.layer(c,'mid'+on,g=>S.shopMid(g,on),-px*.6,0,blur);S.lamps(c,t,on)};
 export const paperTitle=(c,x,y,r,s,title,n,rev=1,gold=0)=>{c.save();c.translate(x,y);c.rotate(r);c.scale(s,s);fill(c,rr(-330,-390,660,780,10),'#fffaf0',10);if(gold)line(c,rr(-300,-360,600,720,10),8,'#e0a93a');text(c,'ژووری ١٠٤',0,-262,64,'#2C6AB4',{font:'Title'});c.fillStyle='#F29236';c.fillRect(-120,-206,240,10);c.save();c.beginPath();c.rect(-326,-180,652,rev*500);c.clip();text(c,title,0,-50,140,gold?'#c98a1c':INK,{font:'Title',max:590});text(c,n,0,110,60,'#8a5a3b');c.restore();c.restore()};
 /** series opening: the title prints and Kel catches it. v changes the gag per episode */
-export function opening(X,title,num,v=0,gold=0){return(c,t,T)=>cam(c,0,K(t,[[0,60],[4.5,0]]),K(t,[[0,1],[4.5,1.09]]),()=>{shop(c,t,sin(t*.4)*30,14);const out=K(t,[[.2,0],[2.2,1,'lin']]),fly=K(t,[[2.4,0],[2.95,1,'back']]),jig=t<2.3?sin(t*60)*3:0;
+export function opening(X,title,num,v=0,gold=0){return(c,t,T)=>cam(c,0,K(t,[[0,60],[4.5,0]]),K(t,[[0,1],[4.5,1.09]]),()=>{MODE.m='day';shop(c,t,sin(t*.4)*30,14);const out=K(t,[[.2,0],[2.2,1,'lin']]),fly=K(t,[[2.4,0],[2.95,1,'back']]),jig=t<2.3?sin(t*60)*3:0;
   c.save();c.translate(540+jig,1430);c.save();if(fly<=0){c.beginPath();c.rect(-600,-1600,1200,1602);c.clip()}const spin=v===1?(1-fly)*0+sin(fly*Math.PI)*.9:v===3?-sin(fly*Math.PI)*.7:0;paperTitle(c,-150,390-780*out-240*fly,sin(t*3)*.012-fly*.03+spin,1,title,num,cl((t-.6)/1.5),gold);c.restore();
   fill(c,rr(-470,-20,940,560,40),'#d9dce4',12);fill(c,rr(-390,-34,780,46,16),'#28324e',9);fill(c,rr(180,90,210,110,14),'#8fd8ff',9);line(c,[[200,170],[200+170*cl(t/2.2),170]],16,'#2C6AB4');for(let i=0;i<3;i++)fill(c,ell(-360+i*70,140,20),i==Math.floor(t*4)%3?'#59e08a':'#59637d',7);c.restore();
   const hop=t>2.4?Math.abs(sin((t-2.4)*7))*80*Math.exp(-(t-2.4)*1.8):0,G=[{tilt:.02},{arm:K(t,[[2.2,[60,150]],[2.8,[140,-250],'back']]),bend:-1,hand:'thumb'},{arm:K(t,[[1.5,[60,150]],[2.4,[-120,-230],'back']]),bend:1,hand:'open'},{arm:[120,-190+sin(t*8)*26],bend:-1,hand:'fist',ra:sin(t*8)*.08}][v];
