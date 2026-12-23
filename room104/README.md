@@ -19,3 +19,8 @@ Flow: `PViCIsWoF2nemGD5Emvp`. Scribe transcription costs ~490 credits a minute a
 
 ## Progress
 - [x] Episode 1  - [x] Episode 2  - [x] Episode 3  - [x] Episode 4  - [x] Episode 5  - [x] Trailer (ep6)
+
+## Second cut (mystery storyline)
+- `src/s1..s5.mjs` new episodes (remix earlier shots with `old()` + new shots), `src/s6.mjs` trailer, `src/kit2.mjs` emotions/props helpers, `src/mix2.py N`, `src/mix7.py` (trailer), `src/build2.sh N` -> `out/Room104_Mystery_EpN*.mp4`
+- Story: the shop's golden letter «ق» is stolen (Ep1), messages from the thief (Ep2), Hemin suspected (Ep3), Aram's secret + trap (Ep4), Dr. Sardar and the 40-year-old box, then «ژووری ٢٠٥» (Ep5). Clue planted from Ep2: the judge wears the thief's watch chain.
+- Pointing hands: index + thumb out (never a lone raised finger)
