@@ -1,7 +1,7 @@
 """Shot 4: today - the worn klash framed in the family's living room. Slow dolly from the room into the frame."""
 from room import *
 FR=180
-RENDER=dict(spp=14)
+RENDER=dict(spp=10)
 def build(s):
     s.frame_start=0; s.frame_end=FR-1; room(s,FR); lights(s); dust(s,(0,-.8,1.5),(1.6,1.4,1.6),200,.00045,FR,4,drift=(.004,.001,-.002)); c=camera(s,28,1.6); c.data.dof.aperture_blades=0
     for f in range(0,FR,3):

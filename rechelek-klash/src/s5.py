@@ -1,7 +1,7 @@
 """Shot 5: a child's hand reaches up and touches the klash (then cut to black + logo, done as shot 6)."""
 from room import *
 FR=105
-RENDER=dict(spp=14)
+RENDER=dict(spp=10)
 TOUCH=52
 def build(s):
     s.frame_start=0; s.frame_end=FR-1; hg=room(s,FR); lights(s); area(s,(-.55,-.75,1.25),C+[-.05,-.1,-.1],.5,3.2,(.55,.68,1.)); area(s,(.65,-.75,1.75),C+[0,-.1,-.08],.35,5.,(1,.70,.42))
