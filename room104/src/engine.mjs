@@ -115,7 +115,7 @@ export function actor(c,n,x,y,s,P,o={}){const C=CAST[n],k=C.tall||1,A={}; if(P.t
   const FL=P.fl||[-46,0],FR=P.fr||[46,0],foot=(p,a,dir)=>{c.save();c.translate(p[0],p[1]);c.rotate(a||0);fill(c,blob([[-30,-34],[10,-38],[34,-22],[62*1,-16],[66,2],[-32,2]]),C.shoe,8);line(c,[[-30,-3],[64,-3]],7,shade(C.shoe==='#ffffff'?'#d8453b':C.shoe,-.35));c.restore()};
   const arm=(S,T,b,pose,back)=>{const a=[sh[0]+S*(86*(C.wide||1)*(C.girl?.86:1)),sh[1]+16],h=[sh[0]+T[0],sh[1]+T[1]],ws=(C.girl?44:50)*(C.wide||1),tc=C.sleeve||(n==='aram'?'#efe7d8':n==='hemin'?'#d9643f':C.top);const g=limb(c,a,h,236,b,ws,back?shade(tc,-.12):tc);if(n==='hemin'){/*checked cuff*/}
     A[S<0?'L':'R']=[h[0]+cos(g)*26,h[1]+sin(g)*26];const pr=S<0?P.pl:P.pr;c.save();c.translate(...A[S<0?'L':'R']);if(pr)pr(c,g);c.restore();
-    c.save();c.translate(...h);c.rotate(g);fill(c,rr(-14,-ws*.46,24,ws*.92,9),n==='aram'?C.skin:shade(tc,-.25),7);c.restore();hand(c,h[0]+cos(g)*8,h[1]+sin(g)*8,g+(S<0?P.wl||0:P.wr||0),pose,C.skin,.92,S<0?-1:1)};
+    c.save();c.translate(...h);c.rotate(g);fill(c,rr(-14,-ws*.46,24,ws*.92,9),n==='aram'||n==='aramG'?(C.hand||C.skin):shade(tc,-.25),7);c.restore();hand(c,h[0]+cos(g)*8,h[1]+sin(g)*8,g+(S<0?P.wl||0:P.wr||0),pose,C.hand||C.skin,.92,S<0?-1:1)};
   if(P.legs){const L=(f,sd,cc)=>{limb(c,[hp[0]+sd*34,hp[1]+14],[f[0],f[1]-26],(P.fl?336:300)*k,P.kb??-1,C.girl?58:66,cc,{taper:.66});foot(f,f[2])};L(FL,-1,shade(C.pants,-.12));L(FR,1,C.pants)}
   if(P.backL)arm(-1,P.L,P.bl,P.hl,true); if(P.backR)arm(1,P.R,P.brr,P.hr,true);
   if(n==='ako')fill(c,blob([[sh[0]-104,sh[1]+20],[sh[0]-128,sh[1]+110],[sh[0]-116,hp[1]+10],[sh[0]+112,hp[1]+10],[sh[0]+124,sh[1]+110],[sh[0]+100,sh[1]+20]]),'#d2553c');

@@ -7,7 +7,7 @@ export const frame=(c,T)=>{const q=at(T);if(!q){c.setTransform(1,0,0,1,0,0);card
 export const subtitle=(c,T)=>{const q=at(T);if(q)EP[q[0][0]].subtitle(c,q[0][1]+q[1]);};
 
 const {K,S,W,H,text,fill,rr,line,sin,cos,TAU,hash,poly}=Q;
-function card(c,t,T){c.fillStyle='#fff3d6';c.fillRect(0,0,W,H);c.save();c.translate(540,760);c.rotate(t*.05);for(let i=0;i<12;i++){c.rotate(TAU/12);c.fillStyle='rgba(253,183,69,.28)';c.fill(poly([[0,0],[-190,-1600],[190,-1600]]))}c.restore();
+export function card(c,t,T){c.fillStyle='#fff3d6';c.fillRect(0,0,W,H);c.save();c.translate(540,760);c.rotate(t*.05);for(let i=0;i<12;i++){c.rotate(TAU/12);c.fillStyle='rgba(253,183,69,.28)';c.fill(poly([[0,0],[-190,-1600],[190,-1600]]))}c.restore();
  const z=K(t,[[0,.3],[.4,1,'back']]);c.save();c.translate(540,520);c.scale(z,z);c.rotate(-.03);fill(c,rr(-440,-190,880,380,26),'#2C6AB4',14);line(c,rr(-414,-164,828,328,16),6,'#FDB745');text(c,'ژووری ١٠٤',0,8,190,'#fff',{font:'Title',max:760});c.restore();
  const a=Q.cl((t-.4)*4);c.globalAlpha=a;text(c,'هەموو چیرۆکێکی خوێندکاری،',540,850,66,Q.INK,{font:'Bold',max:900});text(c,'لاپەڕەیەکی لە قەرەداغییە.',540,945,66,Q.INK,{font:'Bold',max:900});c.globalAlpha=1;
  const l=K(t,[[1.2,0],[1.6,1,'back']]);c.save();c.translate(370,1330);c.scale(l,l);fill(c,rr(-270,-180,540,360,20),'#fff',11);const h=500*S.LOGO.height/S.LOGO.width;c.drawImage(S.LOGO,-250,-h/2,500,h);c.restore();c.globalAlpha=l>0?Math.min(1,l):0;text(c,'چاپخانەی قەرەداغی',370,1590,64,'#2C6AB4',{font:'Title',max:560});c.globalAlpha=1;
