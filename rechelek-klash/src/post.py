@@ -6,8 +6,8 @@ R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH=[('1',150),('2',180),('3',180),('4',180),('5',105),('6',105)]
 G={ # lift(rgb) gamma gain(rgb) sat bloom vignette rays
 '1':dict(gain=(1.10,1.0,.90),gam=.93,sat=1.04,bloom=.30,vig=.34,con=1.10),
-'2':dict(gain=(1.05,1.0,.95),gam=.95,sat=1.10,bloom=.24,vig=.24,con=1.13,ray=.36,rc=(1.,.74,.48)),
-'3':dict(gain=(1.06,.99,.92),gam=.93,sat=1.10,bloom=.26,vig=.28,con=1.12,ray=.24,rc=(1.,.50,.22)),
+'2':dict(gain=(1.05,1.0,.95),gam=.95,sat=1.10,bloom=.24,vig=.24,con=1.13,ray=.25,rs=26,rc=(1.,.74,.48)),
+'3':dict(gain=(1.06,.99,.92),gam=.93,sat=1.10,bloom=.26,vig=.28,con=1.12,ray=.20,rs=20,rc=(1.,.50,.22)),
 '4':dict(gain=(1.05,1.0,.95),gam=.94,sat=1.05,bloom=.26,vig=.30,con=1.10),
 '5':dict(gain=(1.06,1.0,.95),gam=.92,sat=1.05,bloom=.20,vig=.28,con=1.10),
 '6':dict(gain=(1,1,1),gam=1.,sat=1.,bloom=.16,vig=.0,con=1.)}
@@ -23,7 +23,7 @@ def grade(im,sh,f,H,W,rng,sun=None):
     g=G[sh]; x=im.astype(np.float32)/255.; s=H/1920.; k=4 if H>1000 else 2
     lin=x**2.2; lo=ds(lin,k)
     if 'ray' in g and sun is not None and sun[2]>0:
-        sx,sy=sun[0]*lo.shape[1],(1-sun[1])*lo.shape[0]; lum=lo.max(-1,keepdims=True); br=np.clip(lum-.42,0,None)/.58; r=rays(br*np.array(g['rc'],np.float32),sx,sy); r=gaussian_filter(r,(1.5,1.5,0)); lo_r=r*g['ray']
+        sx,sy=sun[0]*lo.shape[1],(1-sun[1])*lo.shape[0]; lum=lo.max(-1,keepdims=True); br=np.clip(lum-.42,0,None)/.58; r=rays(br*np.array(g['rc'],np.float32),sx,sy); w_=g.get('rs',1.5)*lo.shape[0]/480; r=.30*gaussian_filter(r,(1.5,1.5,0))+.70*gaussian_filter(r,(w_,w_,0)); lo_r=r*g['ray']
     else: lo_r=0
     br=np.clip(lo-.55,0,None); q=s*4/k; B=.55*gaussian_filter(br,(5*q,5*q,0))+.30*gaussian_filter(br,(16*q,16*q,0))+.25*gaussian_filter(br,(46*q,46*q,0))*np.array([1.25,.95,.65]); lin=lin+up(B*g['bloom']*2.2+lo_r,H,W)
     x=np.clip(lin,0,None)**(1/2.2); mx=x.max(-1,keepdims=True); mc=np.where(mx>.80,.80+.195*np.tanh((mx-.80)/.30),mx); x=x*(mc/np.maximum(mx,1e-4)); x=x+(mc-x)*np.clip((mx-1.05)*.55,0,.45)   # hue-preserving highlight roll-off
