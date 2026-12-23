@@ -31,3 +31,5 @@ SH.push([61.8,(c,t,T)=>cam(c,0,0,K(t,[[0,1.0],[.4,1.08,'back'],[3.2,1.12]]),()=>
 const sem=(c,t,T)=>{R(c,0,'day');A(c,'rezan',330,1500,.92,T,{turn:.3,look:[.6,0],smile:.9,R:[190,-60+sin(t*3)*16],hr:'open',brr:1,L:[-60,70],hl:'hold',fix:{pl:g=>{g.rotate(.1);COVER(g,120)}}});Kl(c,960,1420,.36,T,{arm:[70,-240],hand:'thumb',bend:-1,joy:t>1.5},{});fill(c,rr(560,1180,360,300,12),'#c27f45',10);fill(c,rr(540,1150,400,50,12),'#d99555',9);A(c,'judge',740,1560,.9,T,{as:'none',look:[-.6,.5],smile:.8,tilt:Math.sin(t*5)*.05});fill(c,rr(560,1180,360,320,12),'#c27f45',10);fill(c,rr(540,1150,400,50,12),'#d99555',9);[['ako',160,{lid:.15,tilt:.12,mouth:t>2.2&&t<3.4?[.9,.2,1]:null}],['hemin',420,{smile:1}],['nazdar',680,{joy:t>1.6,smile:1}],['diyar',930,{smile:.6}]].forEach(([n,x,o])=>A(c,n,x,2080,.92,T,{turn:.1,look:[0,-.8],...o}))};
 SH.push([65.0,(c,t,T)=>cam(c,0,0,K(t,[[0,1.04],[5.4,1.12]]),()=>sem(c,t,T))]);
 SH.push([70.4,ending(X,'e2',g=>cam(g,0,60,1,()=>sem(g,1.8,68)),'شەوی یەکەم سیمینار')]); SH.push([75.6,endCard(X)]);
+
+export const SHOTS=SH;

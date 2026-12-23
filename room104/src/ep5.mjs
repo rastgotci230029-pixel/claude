@@ -27,3 +27,5 @@ SH.push([66.2,(c,t,T)=>cam(c,0,0,K(t,[[0,1.03],[2.7,1.12]]),()=>{shop(c,t,0,7);A
 SH.push([68.8,(c,t,T)=>cam(c,0,0,K(t,[[0,1.05],[4,1.16]]),()=>{shop(c,t,0,8);frameBig(c,860,600,.42);A(c,'aram',440,1790,1.40,T,{turn:t<.6?.5:-.05,look:[t<.6?1:0,t<.6?-.7:0],lid:.92,smile:1,br:.6,fix:{gl:10},L:t>1.6?[-190,60]:[-110,190],R:t>1.6?[190,60]:[110,190],hl:'open',hr:'open',bl:t>1.6?-1:1,brr:t>1.6?1:-1});S.counter(c,1320)})]);
 SH.push([72.8,(c,t,T)=>{const z=K(t,[[0,2.5],[5.6,1.0,'out']]);cam(c,K(t,[[0,30],[5.6,0]]),K(t,[[0,190],[5.6,0]]),z,()=>{S.layer(c,'cEnd',g=>S.campusView(g,'rain'));S.glow(c,520,1190,420,'rgba(255,214,120,0.55)',.8+sin(t*3)*.1);S.glow(c,640,790,380,'rgba(255,214,120,0.35)');S.rain(c,t,90,.55,.2);S.splashes(c,t,1400,1850,22)});const u=cl((t-2.2)/2.2);if(u>0&&u<1){c.save();c.translate(mix(-200,1300,u),900+sin(u*7)*240);c.rotate(u*7);c.scale(1,cos(u*11));c.scale(2.2,2.2);sheet(c,130,170,5);c.restore()}}]);
 SH.push([78.6,endCard(X,'زنجیرەی ژووری ١٠٤')]);
+
+export const SHOTS=SH;
