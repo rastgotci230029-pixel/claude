@@ -18,4 +18,4 @@ Flow: `PViCIsWoF2nemGD5Emvp`. Scribe transcription costs ~490 credits a minute a
 - «ئەم ماشێنە» -> «ئەم ئامێرە». Rule from the client, all episodes: always «ئامێر», never «ماشێن» (Ep4: «ئامێرەکەم»، «ئامێرەکەشت»)
 
 ## Progress
-- [x] Episode 1  - [ ] Episode 2  - [ ] Episode 3  - [ ] Episode 4  - [ ] Episode 5  - [ ] Trailer
+- [x] Episode 1  - [x] Episode 2  - [x] Episode 3  - [x] Episode 4  - [x] Episode 5  - [x] Trailer (ep6)

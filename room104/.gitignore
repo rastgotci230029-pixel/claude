@@ -3,3 +3,4 @@ build/
 out/Room104_Ep?.mp4
 out/*_clean.mp4
 audio/stems/*.wav
+out/send/
