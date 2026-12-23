@@ -7,7 +7,7 @@ SH=[('1',150),('2',180),('3',180),('4',180),('5',105),('6',105)]
 G={ # lift(rgb) gamma gain(rgb) sat bloom vignette rays
 '1':dict(gain=(1.10,1.0,.90),gam=.93,sat=1.04,bloom=.30,vig=.34,con=1.10),
 '2':dict(gain=(1.05,1.0,.95),gam=.95,sat=1.10,bloom=.24,vig=.24,con=1.13,ray=.25,rs=26,rc=(1.,.74,.48)),
-'3':dict(gain=(1.06,.99,.92),gam=.93,sat=1.10,bloom=.26,vig=.28,con=1.12,ray=.20,rs=20,rc=(1.,.50,.22)),
+'3':dict(gain=(1.025,.985,.925),gam=.93,sat=1.02,bloom=.24,vig=.28,con=1.13,ray=.13,rs=20,rc=(1.,.68,.38)),
 '4':dict(gain=(1.05,1.0,.95),gam=.94,sat=1.05,bloom=.26,vig=.30,con=1.10),
 '5':dict(gain=(1.06,1.0,.95),gam=.92,sat=1.05,bloom=.20,vig=.28,con=1.10),
 '6':dict(gain=(1,1,1),gam=1.,sat=1.,bloom=.16,vig=.0,con=1.)}
