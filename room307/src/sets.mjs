@@ -43,7 +43,7 @@ export function shopWall(c,m='day'){c.fillStyle=grad(c,-M,H,'#fff0c9','#fbdc9c',
   const fx=470,fy=560;c.fillStyle='#ED403B';c.fillRect(fx,fy,96,22);c.fillStyle='#fff';c.fillRect(fx,fy+22,96,22);c.fillStyle='#2f9e58';c.fillRect(fx,fy+44,96,22);c.fillStyle='#FDB745';c.fill(ell(fx+48,fy+33,11));line(c,rr(fx,fy,96,66,4),6);
   for(let i=0;i<9;i++)fill(c,poly([[290+i*92,150+sin(i/8*3.14)*36],[350+i*92,150+sin((i+.6)/8*3.14)*36],[320+i*92,206+sin(i/8*3.14)*36]]),['#ED403B','#FDB745','#2C6AB4','#59a36b'][i%4],5)}
 export const GQ={v:1};
-export function shopMid(c,on=true){printer(c,300,1100,1.15,on);printer(c,820,1110,1.25,on,0,'#c4cbd8');gcase(c,556,1180,.62,GQ.v)}
+export function shopMid(c,on=true){printer(c,300,1100,1.15,on);printer(c,820,1110,1.25,on,0,'#c4cbd8')}
 export function lamps(c,t,on){for(let i=0;i<3;i++){const a=sin(t*1.1+i)*.03,x=200+i*340;c.save();c.translate(x,-160);c.rotate(a);line(c,[[0,0],[0,340]],7);fill(c,blob([[-20,330],[20,330],[74,410],[-74,410]]),'#F29236');fill(c,ell(0,414,26,17),on?'#fff3c0':'#8b8f9c',5);c.restore();if(on)glow(c,x,260,330,'rgba(255,214,130,0.45)')}}
 export function counter(c,y=1330){fill(c,rr(-M,y,W+2*M,60,10),'#b87745');fill(c,rr(-M,y+54,W+2*M,900,0),'#2C6AB4');c.fillStyle='#F29236';c.fillRect(-M,y+90,W+2*M,22);for(let i=0;i<9;i++)line(c,[[-M+i*170,y+130],[-M+i*170,H+M]],5,'#1f4f8c');fill(c,rr(375,y+405,330,190,18),'#fff');c.drawImage(LOGO,405,y+413,270,173);line(c,[[-M,y+16],[W+M,y+16]],6,'#e0a871');
   for(let i=0;i<4;i++){c.save();c.translate(70+i*90,y+30);c.rotate((hash(i)-.5)*.4);fill(c,rr(-32,-12,64,22,3),['#fff','#FDB745','#e9f1fb','#fff'][i],4);c.restore()}}
