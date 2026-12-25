@@ -26,16 +26,12 @@ const picture=(c,who,name)=>{line(c,[[-70,-200],[-104,0]],24);line(c,[[70,-200],
   if(who){face(c,who,0,-186,62,'#ffe6b0');line(c,ell(0,-186,62),5,'#fff');fill(c,rr(-104,-122,208,40,0),'#16305c',0);text(c,name,0,-103,38,'#ffd277',{font:'Title',max:190})}
   else{['hemin','diyar','rezan','ako','nazdar'].forEach((n,i)=>face(c,n,-80+i*40,-126+(i%2)*-14,25,'#7fa9d6'));cap(c,-46,-246,.30,-.3);cap(c,54,-250,.30,.35)}});
  c.fillStyle='rgba(255,255,255,.28)';c.fill(poly([[-100,-276],[-52,-276],[-92,-190],[-100,-190]]))};
-/** wooden award shield */
-const award=(c,who,name)=>{fill(c,rr(-92,-40,184,42,8),'#5a3421',10);fill(c,rr(-74,-58,148,22,6),'#7a4a2c',8);fill(c,rr(-46,-34,92,24,4),'#FDB745',5);
- const P=blob([[0,-322],[56,-300],[118,-298],[122,-190],[84,-104],[0,-50],[-84,-104],[-122,-190],[-118,-298],[-56,-300]]);fill(c,P,grad(c,-120,-320,120,-60,'#a35f33','#6f3d20'),12);
- const G=blob([[0,-296],[46,-278],[94,-276],[97,-192],[66,-122],[0,-78],[-66,-122],[-97,-192],[-94,-276],[-46,-278]]);fill(c,G,grad(c,-90,-290,90,-90,'#fff0b8','#f2b635','#ffe08c','#d98f1a'),8);
- if(who){face(c,who,0,-222,50,'#fff');line(c,ell(0,-222,50),6)}else{laurel(c,0,-226,52,'#b86f10');cap(c,0,-236,.60)}for(const k of[-1,1])fill(c,poly([[k*84,-172],[k*136,-160],[k*120,-138],[k*138,-114],[k*84,-124]]),'#a81f2c',7);fill(c,rr(-104,-178,208,58,8),'#ED403B',9);text(c,who?name:'پیرۆزە',0,-148,48,'#fff',{font:'Title',max:180});
- c.fillStyle='rgba(255,255,255,.4)';c.fill(poly([[-84,-262],[-58,-268],[-78,-176],[-90,-196]]))};
+/** personal desk calendar */
+const calendar=(c,who,name)=>{fill(c,poly([[-118,-6],[118,-6],[136,-26],[-100,-26]]),'#16305c',9);fill(c,rr(-116,-296,232,288,10),'#fff',12);clip(c,rr(-116,-296,232,288,10),()=>{c.fillStyle=grad(c,0,-296,0,-140,'#8cc8f2','#ffe6b0');c.fillRect(-120,-300,240,166);c.fillStyle='#5b86bd';c.fill(poly([[-120,-170],[-70,-226],[-26,-180],[40,-244],[120,-160],[120,-130],[-120,-130]]))});face(c,who,0,-204,56,'#fff');line(c,ell(0,-204,56),6,'#FDB745');fill(c,rr(-116,-146,232,48,0),'#F29236',8);text(c,name,0,-120,44,'#fff',{font:'Title',max:200});for(let r=0;r<3;r++)for(let k=0;k<6;k++){c.fillStyle=r===1&&k===2?'#ED403B':(k===0?'#f7c78f':'#d5deee');c.fill(rr(-98+k*34,-84+r*25,26,18,4))}for(let i=0;i<8;i++){fill(c,ell(-94+i*27,-290,6),'#28324e',0);line(c,[[-94+i*27,-314],[-94+i*27,-290]],8,'#28324e');line(c,[[-94+i*27,-313],[-94+i*27,-292]],3,'#c9d2e2')}};
 /** medal on a ribbon, on its own little stand */
 const medal=(c,who,name)=>{fill(c,rr(-80,-22,160,24,10),'#a8693c',9);line(c,[[-60,-20],[-60,-300]],20);line(c,[[60,-20],[60,-300]],20);line(c,[[-74,-300],[74,-300]],24);line(c,[[-60,-20],[-60,-300]],9,'#c78a4a');line(c,[[60,-20],[60,-300]],9,'#c78a4a');line(c,[[-74,-300],[74,-300]],12,'#c78a4a');for(const k of[-1,1]){fill(c,poly([[k*34,-314],[k*8,-314],[k*-6,-206],[k*18,-206]]),'#2C6AB4',8);line(c,[[k*21,-306],[k*6,-212]],7,'#fff')}
  const st=Array.from({length:32},(_,i)=>{const a=i/32*TAU,q=i%2?88:78;return[cos(a)*q,-138+sin(a)*q]});fill(c,poly(st),grad(c,-80,-220,80,-50,'#fff0b8','#f2b635','#d98f1a'),10);fill(c,ell(0,-138,64),'#fff',7);face(c,who,0,-140,60,'#dcebfb');fill(c,rr(-66,-92,132,44,16),'#ED403B',7);text(c,name,0,-68,38,'#fff',{font:'Title',max:112})};
-export const sash=once('sash',c=>stole(c)),book=once('book',c=>album(c)),frame=once('frame',c=>picture(c)),shield=once('shield',c=>award(c));
-export const NAMES=['شاڵی دەرچوون','ئەلبووم','تابلۆ','قەڵغان'];
-export const gift={diyar:once('gd',c=>stole(c,'diyar','دیار')),ako:once('ga',c=>picture(c,'ako','ئاکۆ')),rezan:once('gr',c=>album(c,'rezan','ڕێزان')),hemin:once('gh',c=>award(c,'hemin','هێمن')),nazdar:once('gn',c=>medal(c,'nazdar','نازدار'))};
+export const sash=once('sash',c=>stole(c)),book=once('book',c=>album(c)),frame=once('frame',c=>picture(c));
+export const NAMES=['شاڵی دەرچوون','ئەلبووم','تابلۆ'];
+export const gift={diyar:once('gd',c=>stole(c,'diyar','دیار')),ako:once('ga',c=>picture(c,'ako','ئاکۆ')),rezan:once('gr',c=>album(c,'rezan','ڕێزان')),hemin:once('gh',c=>calendar(c,'hemin','هێمن')),nazdar:once('gn',c=>medal(c,'nazdar','نازدار'))};
 export {cap};
