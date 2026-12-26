@@ -1,0 +1,146 @@
+{
+ "file": "renders/kurdistan_logo.mp4",
+ "info": {
+  "has_video": true,
+  "has_audio": true,
+  "duration": 10.0,
+  "channels": 2,
+  "sample_rate": 48000,
+  "width": 1080,
+  "height": 1920,
+  "fps": 30.0,
+  "frames": 300,
+  "codec": "h264"
+ },
+ "blank_frames": [],
+ "flashes": [],
+ "frozen": [],
+ "low_motion": [
+  [
+   214,
+   249
+  ],
+  [
+   251,
+   299
+  ]
+ ],
+ "cuts": [],
+ "shots": [
+  [
+   0,
+   299
+  ]
+ ],
+ "look_hints": [
+  {
+   "frame": 0,
+   "tonal_range": 17.7,
+   "flat_fill": 0.735,
+   "saturation": 0.641
+  },
+  {
+   "frame": 27,
+   "tonal_range": 76.1,
+   "flat_fill": 0.156,
+   "saturation": 0.533
+  },
+  {
+   "frame": 54,
+   "tonal_range": 100.7,
+   "flat_fill": 0.072,
+   "saturation": 0.495
+  },
+  {
+   "frame": 82,
+   "tonal_range": 178.4,
+   "flat_fill": 0.022,
+   "saturation": 0.472
+  },
+  {
+   "frame": 109,
+   "tonal_range": 193.3,
+   "flat_fill": 0.007,
+   "saturation": 0.471
+  },
+  {
+   "frame": 136,
+   "tonal_range": 191.8,
+   "flat_fill": 0.006,
+   "saturation": 0.469
+  },
+  {
+   "frame": 163,
+   "tonal_range": 206.4,
+   "flat_fill": 0.006,
+   "saturation": 0.472
+  },
+  {
+   "frame": 190,
+   "tonal_range": 205.8,
+   "flat_fill": 0.005,
+   "saturation": 0.472
+  },
+  {
+   "frame": 217,
+   "tonal_range": 214.6,
+   "flat_fill": 0.005,
+   "saturation": 0.47
+  },
+  {
+   "frame": 245,
+   "tonal_range": 214.8,
+   "flat_fill": 0.007,
+   "saturation": 0.47
+  },
+  {
+   "frame": 272,
+   "tonal_range": 214.8,
+   "flat_fill": 0.006,
+   "saturation": 0.47
+  },
+  {
+   "frame": 299,
+   "tonal_range": 214.8,
+   "flat_fill": 0.006,
+   "saturation": 0.47
+  }
+ ],
+ "sound": {
+  "present": true,
+  "peak_db": -2.2,
+  "loudness_lufs": -15.8,
+  "silent_start_s": 0.0,
+  "silent_end_s": 0.0,
+  "silent_stretches": [],
+  "clipped_samples": 0,
+  "hits": [
+   {
+    "name": "build (riser)",
+    "frame": 150.0,
+    "sound_apart_frames": 0.9,
+    "ok": true
+   },
+   {
+    "name": "sun rays open",
+    "frame": 151.0,
+    "sound_apart_frames": -0.1,
+    "ok": true
+   },
+   {
+    "name": "name reveal (shimmer)",
+    "frame": 190.0,
+    "sound_apart_frames": -0.1,
+    "ok": true
+   },
+   {
+    "name": "light sweep shine",
+    "frame": 246.0,
+    "sound_apart_frames": 0.3,
+    "ok": true
+   }
+  ]
+ },
+ "problems": [],
+ "failed": []
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "frame": 150,
+    "time": 5,
+    "name": "build (riser)"
+  },
+  {
+    "frame": 151,
+    "time": 5.033,
+    "name": "sun rays open"
+  },
+  {
+    "frame": 190,
+    "time": 6.333,
+    "name": "name reveal (shimmer)"
+  },
+  {
+    "frame": 246,
+    "time": 8.2,
+    "name": "light sweep shine"
+  }
+]
