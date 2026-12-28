@@ -1,13 +1,47 @@
 {
- "character": "a 19 year old Kurdish woman, dark brown wavy shoulder-length hair half tied up, warm olive skin, dark brown eyes, thick natural eyebrows, small beauty mark on left cheek, minimal make-up",
- "look": "photorealistic 35mm film photo, Kodak Portra 400, 50mm lens, shallow depth of field, natural skin texture, warm amber light, deep navy shadows",
- "negative": "text, letters, watermark, logo, cartoon, 3d render, painting, plastic skin, deformed hands, extra fingers",
+ "model": "SG161222/RealVisXL_V5.0_Lightning",
+ "size": [
+  896,
+  1120
+ ],
+ "steps": 6,
+ "guidance": 1.3,
+ "negative": "text, watermark, logo, cartoon, 3d render, painting, airbrushed skin, deformed hands, extra fingers, bad anatomy, revealing clothes",
  "scenes": {
-  "01": "first day at a Sulaymaniyah university campus, morning sunlight, navy jacket, backpack, holding a new navy blue notebook, sandstone buildings, pine trees, hazy mountains, calm sky in the top third",
-  "02": "writing lecture notes at a wooden desk beside a classroom window, navy sweater, natural side light, calm dark lower third",
-  "03": "studying late at night, textbooks and handwritten notes, a small Kurdish tea glass, warm desk lamp, dark room, dark empty top third",
-  "04": "presenting a seminar in a lecture hall, holding spiral-bound reports with plain blank covers, projector light",
-  "05": "sitting with university friends around a table with graduation project models, printed photographs and notebooks, spontaneous laughter",
-  "06": "wearing a navy graduation gown, holding a graduation cap and a worn navy notebook, golden sunset over the mountains of Sulaymaniyah"
+  "00": {
+   "seed": 7,
+   "face": 0,
+   "prompt": "close-up portrait of a 19 year old Kurdish woman, dark brown wavy shoulder-length hair, olive skin, brown eyes, thick eyebrows, small beauty mark on cheek, minimal make-up, soft window light, looking at camera, 35mm film photo, Kodak Portra 400, natural skin texture, shallow depth of field"
+  },
+  "01": {
+   "seed": 11,
+   "face": 0.5,
+   "prompt": "19 year old Kurdish woman, dark brown wavy shoulder-length hair, olive skin, brown eyes, thick eyebrows, navy blue jacket, backpack, holding a closed navy blue notebook, arriving at university campus, sandstone building, pine trees, mountains, morning golden sunlight, open sky above, medium shot, 35mm film photo, Kodak Portra 400, natural skin texture, shallow depth of field"
+  },
+  "02": {
+   "seed": 21,
+   "face": 0.55,
+   "prompt": "19 year old Kurdish woman, dark brown wavy shoulder-length hair, olive skin, brown eyes, thick eyebrows, navy blue sweater, writing notes in a notebook at a wooden desk beside a window, university classroom, warm side light, medium shot, 35mm film photo, Kodak Portra 400, natural skin texture, shallow depth of field"
+  },
+  "03": {
+   "seed": 32,
+   "face": 0.35,
+   "prompt": "very dark room at night, single warm desk lamp glowing, young Kurdish woman with wavy dark brown hair studying, looking down writing, stacks of textbooks, small clear glass of amber tea on the desk, night window, cinematic low key, 35mm film, soft grain"
+  },
+  "04": {
+   "seed": 42,
+   "face": 0.35,
+   "prompt": "candid seminar presentation in a dim university hall, young Kurdish woman with wavy dark brown hair in navy blazer smiling and speaking to the audience, holding a thick blue spiral bound booklet, glowing projector screen, classmates heads in foreground, 35mm film, soft grain"
+  },
+  "05": {
+   "seed": 52,
+   "face": 0.15,
+   "prompt": "candid wide photo, two young Kurdish men and two young women students laughing together around a table, architecture model, scattered printed photographs, notebooks, golden afternoon light, not looking at camera, 35mm film, soft grain"
+  },
+  "06": {
+   "seed": 62,
+   "face": 0.4,
+   "prompt": "golden hour sunset over layered mountains, orange sky, young Kurdish woman with wavy dark brown hair in navy graduation gown smiling softly, holding graduation cap in one hand and a worn old blue notebook, backlit rim light, wide medium shot, 35mm film, soft grain"
+  }
  }
 }
