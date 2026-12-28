@@ -1,0 +1,13 @@
+{
+ "character": "a 19 year old Kurdish woman, dark brown wavy shoulder-length hair half tied up, warm olive skin, dark brown eyes, thick natural eyebrows, small beauty mark on left cheek, minimal make-up",
+ "look": "photorealistic 35mm film photo, Kodak Portra 400, 50mm lens, shallow depth of field, natural skin texture, warm amber light, deep navy shadows",
+ "negative": "text, letters, watermark, logo, cartoon, 3d render, painting, plastic skin, deformed hands, extra fingers",
+ "scenes": {
+  "01": "first day at a Sulaymaniyah university campus, morning sunlight, navy jacket, backpack, holding a new navy blue notebook, sandstone buildings, pine trees, hazy mountains, calm sky in the top third",
+  "02": "writing lecture notes at a wooden desk beside a classroom window, navy sweater, natural side light, calm dark lower third",
+  "03": "studying late at night, textbooks and handwritten notes, a small Kurdish tea glass, warm desk lamp, dark room, dark empty top third",
+  "04": "presenting a seminar in a lecture hall, holding spiral-bound reports with plain blank covers, projector light",
+  "05": "sitting with university friends around a table with graduation project models, printed photographs and notebooks, spontaneous laughter",
+  "06": "wearing a navy graduation gown, holding a graduation cap and a worn navy notebook, golden sunset over the mountains of Sulaymaniyah"
+ }
+}

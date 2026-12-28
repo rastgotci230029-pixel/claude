@@ -1,0 +1,43 @@
+<!doctype html><html lang="ckb" dir="rtl"><meta charset="utf-8">
+<style>
+@font-face{font-family:head;src:url(../fonts/Rabar_043.ttf)}
+@font-face{font-family:body;src:url(../fonts/Rabar_038.ttf)}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1350px;overflow:hidden;background:#0E1A30}
+.photo{position:absolute;inset:0;width:1080px;height:1350px;object-fit:cover}
+.missing{position:absolute;inset:0;background:radial-gradient(900px 900px at 70% 55%,#6b4a2c 0,#1b2a47 55%,#0E1A30 100%);display:flex;align-items:center;justify-content:center;color:#ffffff55;font:34px body}
+.scrim{position:absolute;left:0;right:0;height:640px}
+.top .scrim{top:0;background:linear-gradient(#0a1226e0,#0a122699 45%,#0a122600)}
+.bottom .scrim,.final .scrim{bottom:0;background:linear-gradient(#0a122600,#0a1226b0 50%,#0a1226f2)}
+.final .scrim{height:860px}
+.copy{position:absolute;left:84px;right:84px;color:#F6EFE2;text-align:right;text-shadow:0 2px 18px #00000066}
+.top .copy{top:92px}.bottom .copy{bottom:124px}
+.final .copy{bottom:390px;text-align:center}
+.rule{width:64px;height:5px;background:#F29236;margin-bottom:30px}
+.final .rule{margin:0 auto 34px}
+h1{font:60px/1.62 head;white-space:pre-line;font-weight:normal}
+.final h1{font-size:56px}
+.kicker{font:34px/1.5 body;color:#FDB745;margin-bottom:18px}
+.meta{position:absolute;left:84px;right:84px;bottom:46px;display:flex;justify-content:space-between;font:26px body;color:#F6EFE2b0}
+.final .meta{display:none}
+.logo{position:absolute;width:420px;left:330px;bottom:56px}
+.ov{position:absolute;left:0;top:0;transform-origin:0 0;mix-blend-mode:multiply}
+</style><body><div id="s"></div>
+<script>
+// Homography: maps an image (w x h) onto four photo points [tl,tr,br,bl].
+function matrix3d(w,h,q){const src=[[0,0],[w,0],[w,h],[0,h]],A=[],b=[];
+ src.forEach(([x,y],i)=>{const[u,v]=q[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)});
+ for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[b[c],b[p]]=[b[p],b[c]];
+  for(let r=0;r<8;r++)if(r!==c){const f=A[r][c]/A[c][c];for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+ const [a,B,c,d,e,f,g,i]=b.map((v,k)=>v/A[k][k]);return `matrix3d(${a},${d},0,${g},${B},${e},0,${i},0,0,1,0,${c},${f},0,1)`}
+window.render=async(cfg,i)=>{const s=cfg.slides[i],root=document.getElementById('s');root.className=s.textPosition;
+ root.innerHTML=`<div class="missing">وێنەی دیمەنی ${s.num}</div><div class="scrim"></div>
+ <div class="copy"><div class="rule"></div>${s.showTitle?`<div class="kicker">${cfg.title}</div>`:''}<h1>${s.text}</h1></div>
+ <div class="meta"><span>${s.num} / ٦</span></div>${s.showLogo?`<img class="logo" src="${cfg.logo}">`:''}`;
+ const img=new Image();img.className='photo';img.style.objectPosition=`${s.focus[0]*100}% ${s.focus[1]*100}%`;img.src=(window.graded||{})[s.n]||s.photo;
+ try{await img.decode();root.querySelector('.missing').replaceWith(img)}catch(e){}
+ for(const o of s.overlays||[]){const l=new Image();l.src=o.src;await l.decode();l.className='ov';l.style.width=o.w+'px';
+  l.style.transform=matrix3d(o.w,o.w*l.naturalHeight/l.naturalWidth,o.quad);l.style.opacity=o.opacity??0.95;root.querySelector('.scrim').before(l)}
+ await Promise.all([...document.images].map(x=>x.decode().catch(()=>{})));await document.fonts.load('60px head');await document.fonts.load('30px body');await document.fonts.ready;
+ return !!root.querySelector('img.photo')};
+</script></body></html>

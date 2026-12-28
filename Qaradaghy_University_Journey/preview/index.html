@@ -1,0 +1,13 @@
+<!doctype html><html lang="ckb" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>لە یەکەم وانەوە تا ڕۆژی دەرچوون</title>
+<style>body{margin:0;background:#0E1A30;display:grid;place-items:center;min-height:100vh}
+main{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;width:min(100vw,calc(92vh * .8));scrollbar-width:none}
+section{flex:0 0 100%;scroll-snap-align:center}img{width:100%;display:block}
+nav{display:flex;gap:8px;padding:10px}nav button{width:9px;height:9px;border-radius:9px;border:0;background:#fff4;padding:0}nav button.on{background:#F29236}</style>
+<main><section><img src="../exports/JPG/slide-01.jpg" alt="هەموو گەشتێک بە هەنگاوێک دەست پێدەکات."></section><section><img src="../exports/JPG/slide-02.jpg" alt="هەر وانەیەک، هەنگاوێکی نوێ."></section><section><img src="../exports/JPG/slide-03.jpg" alt="ئەو شەوانەی بۆ خەونەکانمان کردماننە بەیانی."></section><section><img src="../exports/JPG/slide-04.jpg" alt="هەوڵەکانمان بوونە ڕاپۆرت و سەمینار."></section><section><img src="../exports/JPG/slide-05.jpg" alt="پرۆژەی کۆتایی، یادگارییەکی هەمیشەیی."></section><section><img src="../exports/JPG/slide-06.jpg" alt="لە سەرەتای گەشتەکەتەوە تا ڕۆژی دەرچوون، قەرەداغی لەگەڵتە."></section></main><nav></nav>
+<script>const m=document.querySelector('main'),n=document.querySelector('nav'),S=[...m.children];let cur=0;
+const go=i=>S[Math.max(0,Math.min(S.length-1,i))].scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'});
+S.forEach((_,i)=>{const b=document.createElement('button');b.onclick=()=>go(i);n.append(b)});
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){cur=S.indexOf(e.target);[...n.children].forEach((b,i)=>b.classList.toggle('on',i===cur))}}),{root:m,threshold:.6});
+S.forEach(s=>io.observe(s));
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(cur+1);if(e.key==='ArrowRight')go(cur-1)})</script>

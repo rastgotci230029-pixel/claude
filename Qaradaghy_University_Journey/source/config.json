@@ -1,0 +1,16 @@
+{
+  "canvas": {"width": 1080, "height": 1350, "margin": 84, "jpgQuality": 93},
+  "colors": {"blue": "#2C6AB4", "sunLight": "#FDB745", "sun": "#F29236", "navy": "#0E1A30", "paper": "#F6EFE2"},
+  "fonts": {"headline": "../fonts/Rabar_043.ttf", "body": "../fonts/Rabar_038.ttf"},
+  "logo": "../assets/brand/qaradaghy-white-orange.svg",
+  "title": "لە یەکەم وانەوە تا ڕۆژی دەرچوون",
+  "grade": {"grain": 7.0, "vignette": 0.22, "halation": 0.10},
+  "slides": [
+    {"n": "01", "num": "١", "photo": "../assets/photos/slide-01.png", "focus": [0.5, 0.5], "textPosition": "top", "showTitle": true, "text": "هەموو گەشتێک بە هەنگاوێک\nدەست پێدەکات."},
+    {"n": "02", "num": "٢", "photo": "../assets/photos/slide-02.png", "focus": [0.5, 0.5], "textPosition": "bottom", "text": "هەر وانەیەک،\nهەنگاوێکی نوێ."},
+    {"n": "03", "num": "٣", "photo": "../assets/photos/slide-03.png", "focus": [0.5, 0.5], "textPosition": "top", "text": "ئەو شەوانەی بۆ خەونەکانمان\nکردماننە بەیانی."},
+    {"n": "04", "num": "٤", "photo": "../assets/photos/slide-04.png", "focus": [0.5, 0.5], "textPosition": "bottom", "text": "هەوڵەکانمان بوونە\nڕاپۆرت و سەمینار.", "overlays": []},
+    {"n": "05", "num": "٥", "photo": "../assets/photos/slide-05.png", "focus": [0.5, 0.5], "textPosition": "bottom", "text": "پرۆژەی کۆتایی،\nیادگارییەکی هەمیشەیی."},
+    {"n": "06", "num": "٦", "photo": "../assets/photos/slide-06.png", "focus": [0.5, 0.5], "textPosition": "final", "showLogo": true, "text": "لە سەرەتای گەشتەکەتەوە\nتا ڕۆژی دەرچوون،\nقەرەداغی لەگەڵتە."}
+  ]
+}
