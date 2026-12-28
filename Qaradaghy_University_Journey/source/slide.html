@@ -3,24 +3,28 @@
 @font-face{font-family:head;src:url(../fonts/Rabar_043.ttf)}
 @font-face{font-family:body;src:url(../fonts/Rabar_038.ttf)}
 *{margin:0;padding:0;box-sizing:border-box}
+#s{position:absolute;left:0;top:0;width:1080px;height:1350px;overflow:hidden}
 html,body{width:1080px;height:1350px;overflow:hidden;background:#0E1A30}
 .photo{position:absolute;inset:0;width:1080px;height:1350px;object-fit:cover}
 .missing{position:absolute;inset:0;background:radial-gradient(900px 900px at 70% 55%,#6b4a2c 0,#1b2a47 55%,#0E1A30 100%);display:flex;align-items:center;justify-content:center;color:#ffffff55;font:34px body}
 .scrim{position:absolute;left:0;right:0;height:640px}
 .top .scrim{top:0;background:linear-gradient(#0a1226e0,#0a122699 45%,#0a122600)}
 .bottom .scrim,.final .scrim{bottom:0;background:linear-gradient(#0a122600,#0a1226b0 50%,#0a1226f2)}
-.final .scrim{height:860px}
+.final .scrim{display:none}
+.final .photo.bg{filter:blur(22px) brightness(.32) saturate(1.1);transform:scale(1.1)}
+.print{position:absolute;left:180px;top:52px;width:720px;height:900px;padding:18px;background:#F6EFE2;transform:rotate(-1.3deg);box-shadow:0 30px 70px #000a}
+.print img{width:100%;height:100%;object-fit:cover;display:block}
 .copy{position:absolute;left:84px;right:84px;color:#F6EFE2;text-align:right;text-shadow:0 2px 18px #00000066}
 .top .copy{top:92px}.bottom .copy{bottom:124px}
-.final .copy{bottom:390px;text-align:center}
+.final .copy{left:50px;right:50px;top:992px;text-align:center}
 .rule{width:64px;height:5px;background:#F29236;margin-bottom:30px}
-.final .rule{margin:0 auto 34px}
+.final .rule{display:none}
 h1{font:60px/1.62 head;white-space:pre-line;font-weight:normal}
-.final h1{font-size:56px}
+.final h1{font-size:43px;line-height:1.65}
 .kicker{font:34px/1.5 body;color:#FDB745;margin-bottom:18px}
 .meta{position:absolute;left:84px;right:84px;bottom:46px;display:flex;justify-content:space-between;font:26px body;color:#F6EFE2b0}
 .final .meta{display:none}
-.logo{position:absolute;width:420px;left:330px;bottom:56px}
+.logo{position:absolute;width:250px;left:415px;bottom:30px}
 .ov{position:absolute;left:0;top:0;transform-origin:0 0;mix-blend-mode:multiply}
 </style><body><div id="s"></div>
 <script>
@@ -38,6 +42,7 @@ window.render=async(cfg,i)=>{const s=cfg.slides[i],root=document.getElementById(
  try{await img.decode();root.querySelector('.missing').replaceWith(img)}catch(e){}
  for(const o of s.overlays||[]){const l=new Image();l.src=o.src;await l.decode();l.className='ov';l.style.width=o.w+'px';
   l.style.transform=matrix3d(o.w,o.w*l.naturalHeight/l.naturalWidth,o.quad);l.style.opacity=o.opacity??0.95;root.querySelector('.scrim').before(l)}
+ if(s.textPosition==='final'&&root.querySelector('img.photo')){img.classList.add('bg');const p=document.createElement('div');p.className='print';p.append(Object.assign(new Image(),{src:img.src}));root.querySelector('.scrim').before(p)}
  await Promise.all([...document.images].map(x=>x.decode().catch(()=>{})));await document.fonts.load('60px head');await document.fonts.load('30px body');await document.fonts.ready;
  return !!root.querySelector('img.photo')};
 </script></body></html>

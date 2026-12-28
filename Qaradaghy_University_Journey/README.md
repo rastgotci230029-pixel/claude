@@ -2,10 +2,19 @@
 
 Six-slide Instagram carousel, 1080 × 1350, sRGB.
 
-**Status: layout draft. The six photographs are not made yet.** The files in `exports/` show the typography and brand on placeholders; do not publish them.
+**Status: all six slides rendered.** Photos were made locally on CPU with `SG161222/RealVisXL_V5.0_Lightning` (OpenRAIL++) and `h94/IP-Adapter` face adapter (Apache-2.0). No paid API. The student and her friends are fictional, AI-generated people.
+
+Known limits: the face is close but not identical across slides; in slide 6 she wears the cap rather than holding it, and the notebook shows only light wear.
+
+## Remake photos
+    pip install torch diffusers transformers accelerate safetensors
+    python3 source/generate.py 03 --seeds 3     # candidates in source/.candidates/
+    python3 source/facefix.py 06                # repaint one face to match identity.png
+
+`assets/photos/` already holds the chosen, finished photos (slide 6 had stray lettering removed from the notebook; slides 4 and 6 had their faces repainted). Do not run facefix twice on the same photo.
 
 ## Render
-    pip install numpy pillow
+    pip install numpy pillow opencv-python-headless
     NODE_PATH=$(npm root -g) node source/render.js
 
 ## Replace things

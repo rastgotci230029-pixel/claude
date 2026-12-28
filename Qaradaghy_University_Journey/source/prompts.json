@@ -29,9 +29,9 @@
    "prompt": "very dark room at night, single warm desk lamp glowing, young Kurdish woman with wavy dark brown hair studying, looking down writing, stacks of textbooks, small clear glass of amber tea on the desk, night window, cinematic low key, 35mm film, soft grain"
   },
   "04": {
-   "seed": 42,
+   "seed": 43,
    "face": 0.35,
-   "prompt": "candid seminar presentation in a dim university hall, young Kurdish woman with wavy dark brown hair in navy blazer smiling and speaking to the audience, holding a thick blue spiral bound booklet, glowing projector screen, classmates heads in foreground, 35mm film, soft grain"
+   "prompt": "university seminar hall, young Kurdish woman with wavy dark brown hair, navy blazer, smiling, holding up a large closed white report with a completely blank cover facing the camera, spiral binding, projector screen, audience behind, 35mm film"
   },
   "05": {
    "seed": 52,
@@ -39,9 +39,33 @@
    "prompt": "candid wide photo, two young Kurdish men and two young women students laughing together around a table, architecture model, scattered printed photographs, notebooks, golden afternoon light, not looking at camera, 35mm film, soft grain"
   },
   "06": {
-   "seed": 62,
-   "face": 0.4,
-   "prompt": "golden hour sunset over layered mountains, orange sky, young Kurdish woman with wavy dark brown hair in navy graduation gown smiling softly, holding graduation cap in one hand and a worn old blue notebook, backlit rim light, wide medium shot, 35mm film, soft grain"
+   "seed": 64,
+   "face": 0.2,
+   "prompt": "wide cinematic shot, vast golden sunset sky fills the upper half, Sulaymaniyah mountains, young Kurdish woman with wavy dark hair in navy graduation gown, seen small from the knees up in the lower half, holding graduation cap in her hand and a worn navy notebook, 35mm film"
+  }
+ },
+ "facefix": {
+  "04": {
+   "box": [
+    222,
+    102,
+    360
+   ],
+   "seed": 5,
+   "scale": 0.6,
+   "strength": 0.42,
+   "prompt": "close-up face of a young Kurdish woman, gentle closed-lips smile, brown eyes, natural skin texture, 35mm film"
+  },
+  "06": {
+   "box": [
+    265,
+    165,
+    360
+   ],
+   "seed": 12,
+   "scale": 0.7,
+   "strength": 0.42,
+   "prompt": "close-up face of a young Kurdish woman in graduation cap, gentle happy smile, warm brown eyes, clear natural skin, golden light, 35mm film"
   }
  }
 }
