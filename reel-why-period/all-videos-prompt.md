@@ -12,6 +12,37 @@ GLOBAL RULES (apply to all 6)
 - Scene timing for every video: S1 0-4s (hook), S2 4-9s, S3 9-14s, S4 14-19s, S5 19-25s (ending).
 - Small footer in S5: «زانیاریی گشتییە، جێگەی پزیشک ناگرێتەوە»
 
+STYLE AND COLOURS
+- Background: vertical gradient #FFE3EE (top) to #E6D9FF (bottom), with 2-3 large white circles at 30% opacity drifting slowly.
+- Palette: dark plum #4B2A6B (main text), rose #D6457E (highlight word, key object), purple #8B5FBF (sweater), deep purple #7B50AE (sleeve, shadows), white #FFFFFF (cards). No other strong colours.
+- Flat shapes, no outlines, no photo textures, no 3D, rounded corners (radius 36+).
+
+CHARACTER SHEET (Shilan)
+- Oval face, skin #F6C3A6, neck shadow #E9AD90. Long straight dark plum hair #3B2340 with a side fringe.
+- Oval dark eyes with a white dot, thin curved brows, small line nose, soft pink cheeks #F08FA8 at 55%.
+- Purple long-sleeved round-neck sweater. Expressions: curious, thinking (hand on chin), surprised, relieved smile.
+
+LAYOUT (1080x1920)
+- Keep all text between y=200 and y=1580 and at least 90px from the sides.
+- Title text: top area (y 220-460), 100-112px, weight 900, at most 2 lines.
+- Illustration: middle (y 560-1500). Bottom pill (y 1400-1540, white, 56px bold) for the short explanation.
+- Disclaimer in S5: 34px, directly under the pill.
+
+MOTION AND SOUND
+- Text: fades in and rises 40px over 0.4s, stays at least 3s. Objects: pop in with a slight overshoot.
+- Character: blinks every 3s, gentle breathing, small head tilt. Diagrams draw themselves step by step.
+- Between scenes: soft 0.4s cross-fade or circle wipe. No flashing.
+- Music: calm royalty-free piano or lo-fi at low volume, soft pop sounds on new objects. Or silent, adding music inside Instagram.
+
+HOW TO PRODUCE (code animation, no paid AI needed)
+1. Build one HTML file per video with inline SVG; all motion is a function of time t (seconds), so any frame can be rendered exactly.
+2. Load Vazirmatn (open font licence) so Kurdish letters join correctly.
+3. Render 750 frames (25s x 30fps) with a headless browser (Playwright/Chromium).
+4. Encode with ffmpeg: H.264, yuv420p, 1080x1920, 30fps; add AAC audio if there is music.
+5. Export one still per scene and check text, spelling, overlaps and character consistency before delivering.
+6. Cover image: the S1 frame. Add a Kurdish caption and 3-5 hashtags for each video.
+7. Deliver video 1 first for approval, then make the other five in the same style.
+
 VIDEO 1 — Why the period happens
 S1 Shilan looks at a calendar, question marks. Text: «بۆچی هەموو مانگێک؟»
 S2 A brain icon sends small glowing messages downward. Text: «مێشک بە هۆرمۆن نامە دەنێرێت»
